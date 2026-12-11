@@ -65,6 +65,7 @@ final class CompareView: NSView {
             pane.frame.strokeColor = NSColor.white.cgColor
             pane.frame.lineWidth = 2
             pane.info.fontSize = 12
+            pane.info.truncationMode = .end
             pane.info.foregroundColor = NSColor(white: 0.92, alpha: 1).cgColor
             pane.info.backgroundColor = NSColor(white: 0, alpha: 0.55).cgColor
             pane.info.cornerRadius = 4
@@ -190,6 +191,7 @@ final class CompareView: NSView {
             CompareView.timeFormatter.timeZone = p.captureZone ?? .current
             parts.append(p.name)
             parts.append(CompareView.timeFormatter.string(from: p.captureDate))
+            if controller?.pad.showInfo == true, let s = controller?.cameraSummary(for: p) { parts.append(s) }
             pane.info.string = "  " + parts.joined(separator: "   ") + "  "
         }
         CATransaction.commit()

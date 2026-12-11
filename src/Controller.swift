@@ -77,6 +77,9 @@ final class Controller: NSObject, NSWindowDelegate {
     var window: NSWindow!
     var main: MainView!
     private var direction = 1
+    /// Camera settings lines by file path ("" = none); see cameraSummary(for:).
+    var cameraInfoCache: [String: String] = [:]
+    var cameraInfoLoading = Set<String>()
     private var ingestCancelled = false
     /// Runs once the folders being opened are read (Ingest on the card list).
     private var afterLoad: (() -> Void)?
@@ -229,7 +232,7 @@ final class Controller: NSObject, NSWindowDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: showReading)
         }
         let start = nowMs()
-        DispatchQueue.global(qos: .userInitiated).async {
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
             let onCard = roots.contains(where: { CardWatcher.isOnCard($0) })
             // a folder on the NAS: an index on this Mac, so opening it again only reads what changed
             let index = FolderIndex.wanted(for: roots) ? FolderIndex(roots: roots) : nil
@@ -522,6 +525,9 @@ final class Controller: NSObject, NSWindowDelegate {
         case "c": if session.mode == .compare { leaveCompare(toLoupe: false) } else { compare() }
         case "p": editPeople()
         case "e": editInLightroom()
+        case "i": toggleInfo()
+        case "f": toggleFocusPeaking()
+        case "j": toggleClipping()
         default: return false
         }
         return true
@@ -891,7 +897,7 @@ final class Controller: NSObject, NSWindowDelegate {
         let total = photos.count
         let start = nowMs()
         session.busy = "Exporting JPEGs: 0 / \(total)"
-        DispatchQueue.global(qos: .userInitiated).async {
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
             let res = Export.run(photos, to: dest, name: { p, n in rename ? values.fileName(photo: p, seq: n) : nil }, longEdge: edge,
                                  progress: { done in DispatchQueue.main.async { [weak self] in self?.session.busy = "Exporting JPEGs: \(done) / \(total)" } },
                                  cancelled: { false })
@@ -1105,7 +1111,7 @@ final class Controller: NSObject, NSWindowDelegate {
             ["-overwrite_original"] + values.metadataArgs(photo: p, seq: i + 1) + Metadata.stateArgs(p, labelNames: names) + [targets[i].path]
         }
         session.busy = "Writing metadata: 0 / \(photos.count)"
-        DispatchQueue.global(qos: .userInitiated).async {
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
             let results = ExifTool.shared.run(commands) { done in
                 DispatchQueue.main.async { [weak self] in self?.session.busy = "Writing metadata: \(done) / \(photos.count)" }
             }
@@ -1465,7 +1471,7 @@ final class Controller: NSObject, NSWindowDelegate {
         let labels = values.labelNames
         let snapshot = photos.map { (tagged: $0.tagged, rating: $0.rating, label: $0.label, original: $0.originalFileName) }
         session.busy = "Copying: 0 / \(photos.count)"
-        DispatchQueue.global(qos: .userInitiated).async {
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
             let res = FileOps.copy(photos, to: dest, name: { p, n in rename ? values.fileName(photo: p, seq: n) : nil },
                                    progress: { done in DispatchQueue.main.async { [weak self] in self?.session.busy = "Copying: \(done) / \(photos.count)" } },
                                    cancelled: { false })

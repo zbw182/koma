@@ -22,12 +22,14 @@ struct SidePanel: View {
                 if !cards.cards.isEmpty { cardsSection }
                 if session.readOnly { banner }
                 if let b = session.busy { busy(b) }
-                jobSection
-                ingestSection
-                if session.bodies.count > 1 || session.bodies.contains(where: { pad.clockOffsets[$0.id] != nil }) {
-                    ClocksSection(bodies: session.bodies, offsets: pad.clockOffsets, controller: controller)
+                if !pad.simplePanel {
+                    jobSection
+                    ingestSection
+                    if session.bodies.count > 1 || session.bodies.contains(where: { pad.clockOffsets[$0.id] != nil }) {
+                        ClocksSection(bodies: session.bodies, offsets: pad.clockOffsets, controller: controller)
+                    }
+                    applySection
                 }
-                applySection
                 copySection
                 if let m = session.message {
                     Text(m)
@@ -36,16 +38,19 @@ struct SidePanel: View {
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                templateSection
-                    .id("template")
+                if !pad.simplePanel {
+                    templateSection
+                        .id("template")
+                }
                 legend
             }
             .padding(16)
             .onChange(of: session.openTemplate) { _, open in
                 guard open else { return }
                 session.openTemplate = false
+                if pad.simplePanel { pad.simplePanel = false }
                 session.showTemplate = true
-                withAnimation { proxy.scrollTo("template", anchor: .top) }
+                DispatchQueue.main.async { withAnimation { proxy.scrollTo("template", anchor: .top) } }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -132,6 +137,14 @@ struct SidePanel: View {
                 Toggle("Tagged only", isOn: Binding(get: { session.onlyTagged }, set: { controller.setOnlyTagged($0) }))
                     .toggleStyle(.checkbox)
                     .disabled(session.photos.isEmpty)
+                Spacer()
+                Text(pad.simplePanel ? "All options" : "Simple")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.accentColor)
+                    .onTapGesture { pad.simplePanel.toggle() }
+                    .help(pad.simplePanel
+                          ? "Show ingest, job metadata, renaming and the metadata template (⇧⌘P)"
+                          : "Only culling and copying (⇧⌘P)")
             }
             FilterBar(minRating: session.minRating, label: session.labelFilter?.rawValue ?? 0,
                       filtering: session.filtering, disabled: session.photos.isEmpty, controller: controller)
@@ -321,6 +334,10 @@ struct SidePanel: View {
     private var copySection: some View {
         VStack(alignment: .leading, spacing: 8) {
             title("Copy selection")
+            if pad.simplePanel {
+                ScopePicker(counts: session.counts, scope: session.scope, shown: session.visible.count, all: session.photos.count,
+                            filtering: session.filtering, session: session)
+            }
             HStack(spacing: 8) {
                 Text(pad.copyRoot.isEmpty ? "No destination chosen yet" : short(pad.copyRoot))
                     .font(.system(size: 11))
@@ -517,7 +534,8 @@ private struct KeysSection: View {
                 Text("shift- or ⌘-click, ⌘A: select several")
                 Text("C compare 2-4 side by side, linked zoom")
                 Text("P person shown in this photo")
-                Text("⌘Y copy selection to folder")
+                Text("⌘Y copy selection to folder  ·  ⌘⌫ to Trash")
+                Text("I camera info  ·  F focus peaking  ·  J clipping")
                 Text("E edit in Lightroom")
                 Text("⇥ panel  ·  ⌘+ and ⌘- thumbnail size")
             }

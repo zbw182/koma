@@ -28,8 +28,8 @@ struct IndexEntry: Codable {
 }
 
 final class FolderIndex {
-    /// Version of the entries: a new one makes Pitpick read everything again once.
-    static let version = 2
+    /// Version of the entries: a new one makes Koma read everything again once (3: ARW/NEF/PEF fast path).
+    static let version = 3
     let file: URL
     private var entries: [String: IndexEntry]
     private var fresh: [String: IndexEntry] = [:]

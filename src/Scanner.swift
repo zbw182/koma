@@ -154,6 +154,16 @@ enum Scanner {
             orientation = info.orientation
             date = ExifDate.parse(info.dateTimeOriginal, subSec: info.subSec, offset: info.offsetTime)
             zone = info.offsetTime.flatMap(ExifDate.timeZone(from:))
+        } else if kind == .raw, TIFFRaw.exts.contains(main.pathExtension.lowercased()), let info = TIFFRaw.read(main) {
+            // Sony ARW / Nikon NEF / Pentax PEF: the camera JPEG straight out of the file, like a CR3
+            cr3 = info
+            serial = info.serial
+            model = info.model
+            orientation = info.orientation
+            date = ExifDate.parse(info.dateTimeOriginal, subSec: info.subSec, offset: info.offsetTime)
+            zone = info.offsetTime.flatMap(ExifDate.timeZone(from:))
+            if date == nil, let r = imageIODate(main) { date = r.date; zone = r.zone }
+            if onCard { locked = isLocked(main) }
         } else {
             if kind == .cr3 { kind = .raw }
             if let r = imageIODate(main) { date = r.date; zone = r.zone; serial = r.serial; model = r.model }

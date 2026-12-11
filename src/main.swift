@@ -67,6 +67,8 @@ enum Menus {
         edit.addItem(item("Copy", #selector(NSText.copy(_:)), "c", nil))
         edit.addItem(item("Paste", #selector(NSText.paste(_:)), "v", nil))
         edit.addItem(item("Select All", #selector(NSText.selectAll(_:)), "a", nil))
+        edit.addItem(.separator())
+        edit.addItem(item("Move to Trash", #selector(Controller.menuMoveToTrash(_:)), "\u{8}", c))
 
         let view = NSMenu(title: "View")
         view.addItem(item("Grid or Loupe (↩)", #selector(Controller.menuGridLoupe(_:)), "", c))
@@ -81,6 +83,10 @@ enum Menus {
         view.addItem(item("Show All (Clear Filters)", #selector(Controller.menuClearFilters(_:)), "0", c, [.command, .option]))
         view.addItem(item("Next Photo After Tagging (or Caps Lock)", #selector(Controller.menuAutoAdvance(_:)), "", c))
         view.addItem(.separator())
+        view.addItem(item("Camera Info (I)", #selector(Controller.menuToggleInfo(_:)), "", c))
+        view.addItem(item("Focus Peaking (F)", #selector(Controller.menuToggleFocusPeaking(_:)), "", c))
+        view.addItem(item("Highlight and Shadow Clipping (J)", #selector(Controller.menuToggleClipping(_:)), "", c))
+        view.addItem(.separator())
         view.addItem(item("Larger Thumbnails", #selector(Controller.menuBigger(_:)), "+", c))
         let eq = item("Larger Thumbnails", #selector(Controller.menuBigger(_:)), "=", c)
         eq.isHidden = true
@@ -88,6 +94,7 @@ enum Menus {
         view.addItem(eq)
         view.addItem(item("Smaller Thumbnails", #selector(Controller.menuSmaller(_:)), "-", c))
         view.addItem(item("Show or Hide Panel (⇥)", #selector(Controller.menuPanel(_:)), "", c))
+        view.addItem(item("Simple Side Panel", #selector(Controller.menuToggleSimplePanel(_:)), "p", c, [.command, .shift]))
         view.addItem(.separator())
         view.addItem(item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", nil, [.command, .control]))
 

@@ -19,6 +19,14 @@ final class LoupeView: NSView {
     private let labelLayer = CALayer()
     private let hintLayer = CATextLayer()
     private let barLayer = CALayer()
+    private let exifLayer = CATextLayer()
+    /// Focus peaking / clipping, a sublayer of the image so it turns and zooms with it.
+    private let overlayLayer = CALayer()
+    private var currentImage: CGImage?
+    private var overlayKey: String?
+    private static let overlayQueue = DispatchQueue(label: "com.zbw182.koma.overlay", qos: .userInitiated)
+    private static let tokenLock = NSLock()
+    private static var latestToken = 0
 
     private(set) var photoID: Int?
     private var orientation = 1
@@ -40,10 +48,19 @@ final class LoupeView: NSView {
         let noAnim: [String: CAAction] = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull(),
                                           "transform": NSNull(), "hidden": NSNull(), "string": NSNull(),
                                           "frame": NSNull(), "path": NSNull(), "backgroundColor": NSNull()]
-        for l in [imageLayer, barLayer, infoLayer, badgeLayer, checkLayer, starsLayer, labelLayer, hintLayer] as [CALayer] {
+        for l in [imageLayer, barLayer, infoLayer, exifLayer, badgeLayer, checkLayer, starsLayer, labelLayer, hintLayer] as [CALayer] {
             l.actions = noAnim
             root.addSublayer(l)
         }
+        overlayLayer.actions = noAnim
+        overlayLayer.contentsGravity = .resize
+        overlayLayer.magnificationFilter = .nearest
+        overlayLayer.isHidden = true
+        imageLayer.addSublayer(overlayLayer)
+        exifLayer.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        exifLayer.fontSize = 12
+        exifLayer.foregroundColor = NSColor(white: 0.72, alpha: 1).cgColor
+        exifLayer.truncationMode = .end
         barLayer.backgroundColor = NSColor(white: 0, alpha: 0.6).cgColor
         imageLayer.contentsGravity = .resize
         imageLayer.minificationFilter = .trilinear
@@ -76,7 +93,7 @@ final class LoupeView: NSView {
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         let s = window?.backingScaleFactor ?? 2
-        for l in [root, imageLayer, barLayer, infoLayer, badgeLayer, checkLayer, starsLayer, labelLayer, hintLayer] as [CALayer] { l.contentsScale = s }
+        for l in [root, imageLayer, overlayLayer, barLayer, infoLayer, exifLayer, badgeLayer, checkLayer, starsLayer, labelLayer, hintLayer] as [CALayer] { l.contentsScale = s }
     }
 
     // MARK: tonen
@@ -84,9 +101,11 @@ final class LoupeView: NSView {
     func clear() {
         photoID = nil
         imageLayer.contents = nil
+        currentImage = nil
         fullSize = .zero
         relayout()
         updateInfo()
+        refreshOverlay()
     }
 
     /// Shows the best image available now. For the same photo, only a sharper one replaces it.
@@ -99,16 +118,56 @@ final class LoupeView: NSView {
         if let d = image {
             // an IOSurface (libjpeg-turbo) is shown without a copy; screenshots need the CGImage
             imageLayer.contents = (Snapshot.capturing ? nil : d.surface) ?? d.image
+            currentImage = d.image
             // thumbnails only know the aspect ratio; keep the last full size if it matches
             if d.isFull || d.fullSize.width >= 2000 || fullSize == .zero || !sameAspect(d.fullSize, fullSize) {
                 fullSize = d.fullSize
             }
         } else if !samePhoto {
             imageLayer.contents = nil
+            currentImage = nil
         }
         CATransaction.commit()
         relayout()
         updateInfo()
+        refreshOverlay()
+    }
+
+    /// Focus peaking and clipping for the image on screen, computed in the background (newest request wins).
+    func refreshOverlay() {
+        guard let c = controller, let img = currentImage, let id = photoID, c.pad.focusPeaking || c.pad.showClipping else {
+            overlayKey = nil
+            Self.tokenLock.lock(); Self.latestToken += 1; Self.tokenLock.unlock()
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            overlayLayer.contents = nil
+            overlayLayer.isHidden = true
+            CATransaction.commit()
+            return
+        }
+        let peaking = c.pad.focusPeaking, clipping = c.pad.showClipping
+        let maxEdge = zoomed ? 4096 : 2400
+        let key = "\(id)-\(img.width)-\(maxEdge)-\(peaking)-\(clipping)"
+        if key == overlayKey { return }
+        if overlayKey?.hasPrefix("\(id)-") != true {
+            // another photo: never show the previous photo's overlay on this one
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            overlayLayer.contents = nil
+            CATransaction.commit()
+        }
+        overlayKey = key
+        Self.tokenLock.lock(); Self.latestToken += 1; let token = Self.latestToken; Self.tokenLock.unlock()
+        let stale: () -> Bool = { Self.tokenLock.lock(); defer { Self.tokenLock.unlock() }; return Self.latestToken != token }
+        Self.overlayQueue.async { [weak self] in
+            if stale() { return }
+            let out = Overlays.make(img, peaking: peaking, clipping: clipping, maxEdge: maxEdge, stale: stale)
+            DispatchQueue.main.async {
+                guard let self = self, !stale() else { return }
+                CATransaction.begin(); CATransaction.setDisableActions(true)
+                self.overlayLayer.contents = out
+                self.overlayLayer.isHidden = out == nil
+                CATransaction.commit()
+            }
+        }
     }
 
     private func sameAspect(_ a: CGSize, _ b: CGSize) -> Bool {
@@ -155,6 +214,7 @@ final class LoupeView: NSView {
         let swap = Orientation.swapsAxes(orientation)
         imageLayer.setAffineTransform(.identity)
         imageLayer.bounds = CGRect(x: 0, y: 0, width: swap ? dh : dw, height: swap ? dw : dh)
+        overlayLayer.frame = imageLayer.bounds
         var pos = CGPoint(x: b.midX, y: b.midY)
         if zoomed {
             pos.x = b.midX + (0.5 - zoomCenter.x) * dw
@@ -174,8 +234,11 @@ final class LoupeView: NSView {
 
     private func layoutOverlay() {
         let b = bounds
-        barLayer.frame = CGRect(x: 0, y: 0, width: b.width, height: 38)
+        let infoOn = controller?.pad.showInfo == true
+        barLayer.frame = CGRect(x: 0, y: 0, width: b.width, height: infoOn ? 58 : 38)
         infoLayer.frame = CGRect(x: 14, y: 10, width: max(0, b.width - 200), height: 20)
+        exifLayer.frame = CGRect(x: 14, y: 34, width: max(0, b.width - 28), height: 18)
+        exifLayer.isHidden = !infoOn
         badgeLayer.frame = CGRect(x: b.maxX - 50, y: b.maxY - 50, width: 36, height: 36)
         checkLayer.frame = badgeLayer.frame
         let path = CGMutablePath()
@@ -199,9 +262,11 @@ final class LoupeView: NSView {
             checkLayer.isHidden = true
             labelLayer.isHidden = true
             hintLayer.string = controller?.session.visible.isEmpty == false ? "" : "No photo"
+            exifLayer.string = ""
             return
         }
         hintLayer.string = imageLayer.contents == nil ? "Loading..." : ""
+        exifLayer.string = c.pad.showInfo ? (c.cameraSummary(for: p) ?? "") : ""
         let when = ExifDate.displayFormatter.string(from: p.captureDate)
         var info = "\(c.session.currentIndex + 1) / \(c.session.visible.count)     \(p.name)     \(when)"
         if zoomed { info += "     100%" }
@@ -245,6 +310,7 @@ final class LoupeView: NSView {
         }
         relayout()
         updateInfo()
+        refreshOverlay()
         controller?.zoomChanged()
     }
 

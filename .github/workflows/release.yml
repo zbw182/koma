@@ -1,0 +1,46 @@
+name: Release
+
+# Push a tag like v1.0 and this builds the universal Koma.app (Apple Silicon + Intel, exiftool bundled)
+# and attaches Koma.zip to a GitHub Release for that tag.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install exiftool
+        run: brew install exiftool
+
+      - name: Build universal Koma.app
+        run: ./build.sh
+
+      - name: Verify bundle
+        run: |
+          codesign --verify --deep --strict build/Koma.app
+          lipo -archs build/Koma.app/Contents/MacOS/Koma
+          test -f build/Koma.app/Contents/Resources/exiftool/exiftool
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/Koma.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/Koma.zip --title "Koma $GITHUB_REF_NAME" --generate-notes
+          fi
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Koma
+          path: dist/Koma.zip

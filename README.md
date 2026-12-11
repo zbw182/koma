@@ -7,6 +7,11 @@
 Named after *koma* (コマ, a film/photo frame in Japanese), Koma is an open-source macOS app forked from [Pitpick](https://github.com/woutervellekooppixel/pitpick) by Wouter Vellekoop. It displays the camera's embedded JPEG straight out of RAW files (CR3, ARW, NEF, RAF, ORF, RW2, DNG, JPG, HEIC, TIFF) so you can browse, check 100% focus, tag picks, and copy selections without catalogs or slow RAW development.
 
 ## What's different in Koma
+- **Sony ARW fast path** — Sony `.ARW` (and Nikon `.NEF`, Pentax `.PEF`) get the same treatment as Canon `.CR3`: Koma reads the camera's full-size embedded JPEG (8640×5760 on an A1 II) straight out of the file and decodes it on several cores with libjpeg-turbo, so browsing stays sharp, 100% zoom is instant and **Camera JPEG** export works without developing the raw.
+- **Camera info (`I`)** — shutter speed, aperture, ISO, exposure compensation, focal length and lens under every photo in the loupe and in compare.
+- **Focus peaking (`F`) and clipping (`J`)** — sharp edges in green; clipped highlights in red and crushed shadows in blue. Computed in the background and drawn over the photo, also when zoomed.
+- **Move to Trash (`⌘⌫`)** — sends the photo (or grid selection) with its JPG twin and XMP to the macOS Trash. `⌘Z` puts it back. Never deletes, and never touches memory cards or read-only folders.
+- **Simple side panel (`⇧⌘P`)** — just culling, filters and copying by default; ingest, job metadata, renaming and the metadata template are one click away.
 - **`⌘Y` Copy Selection to Folder…** — pick or create a destination folder and copy your tagged (or grid-selected) photos byte-for-byte with original filenames and intact camera EXIF, with no required IPTC metadata or naming templates.
 - **Copy confirmation sheet** — every copy/export shows a clear completion dialog with copied/skipped/error counts and a one-click **Show in Finder** button.
 - **Metadata-optional copying** — *Rename* and *Write metadata* default to off in the Copy Selection panel, and leaving the subfolder box blank copies directly into your chosen destination folder.
@@ -23,6 +28,10 @@ Named after *koma* (コマ, a film/photo frame in Japanese), Koma is an open-sou
 | --- | --- |
 | `T` | Tag / untag |
 | `⌘Y` | Copy tagged (or selected) photos to a folder |
+| `⌘⌫` | Move to Trash (undo with `⌘Z`) |
+| `I` | Camera info (shutter, aperture, ISO, focal length, lens) |
+| `F` | Focus peaking |
+| `J` | Highlight and shadow clipping |
 | `1`–`5`, `0` | Star ratings / clear stars |
 | `6` `7` `8` `9` | Red, yellow, green, blue colour label |
 | `⌘Z`, `⇧⌘Z` | Undo / redo tag, stars, or label |
@@ -38,6 +47,17 @@ Named after *koma* (コマ, a film/photo frame in Japanese), Koma is an open-sou
 | Caps Lock | Auto-advance to next photo after tagging/rating |
 | `⌘+` / `⌘-` | Larger / smaller thumbnails |
 | `Tab` | Show or hide the side panel |
+| `⇧⌘P` | Simple / full side panel |
+
+## Install
+
+In Terminal, in one line (macOS 14 or later, Apple Silicon or Intel):
+
+```sh
+curl -fsSL https://github.com/zbw182/koma/releases/latest/download/Koma.zip -o /tmp/Koma.zip && ditto -x -k /tmp/Koma.zip /Applications && open /Applications/Koma.app
+```
+
+Or download `Koma.zip` from [Releases](../../releases/latest) and move `Koma.app` to Applications. The app is not notarized, so the first time macOS blocks it: open System Settings > Privacy & Security and click **Open Anyway**. Releases are built by GitHub Actions from every `v*` tag.
 
 ## Build from Source
 

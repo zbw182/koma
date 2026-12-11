@@ -371,6 +371,14 @@ final class Pad: ObservableObject {
     @Published var codeFile: String { didSet { defaults.set(codeFile, forKey: "pad.codeFile"); Codes.load(codeFile) } }
     /// After a tag, stars or a label: the next photo (or keep Caps Lock on, as in Lightroom).
     @Published var autoAdvance: Bool { didSet { defaults.set(autoAdvance, forKey: "view.autoAdvance") } }
+    /// Loupe and compare: shutter speed, aperture, ISO, focal length and lens (I).
+    @Published var showInfo: Bool { didSet { defaults.set(showInfo, forKey: "view.showInfo") } }
+    /// Loupe: focus peaking, sharp edges in green (F).
+    @Published var focusPeaking: Bool { didSet { defaults.set(focusPeaking, forKey: "view.focusPeaking") } }
+    /// Loupe: clipped highlights in red, crushed shadows in blue (J).
+    @Published var showClipping: Bool { didSet { defaults.set(showClipping, forKey: "view.showClipping") } }
+    /// Side panel: only culling and copying; ingest, metadata, renaming and the template are hidden.
+    @Published var simplePanel: Bool { didSet { defaults.set(simplePanel, forKey: "view.simplePanel") } }
     /// Clock corrections per camera body (serial number), in seconds. Kept: a body keeps drifting the same way.
     @Published var clockOffsets: [String: Double] { didSet { defaults.set(clockOffsets, forKey: "clock.offsets") } }
     /// T also sets this colour label (1-5, 0 = none), for Lightroom, which does not read the tag.
@@ -400,6 +408,10 @@ final class Pad: ObservableObject {
         protectedIsTagged = defaults.object(forKey: "pad.protectedIsTagged") as? Bool ?? true
         tagLabel = defaults.integer(forKey: "pad.tagLabel")
         autoAdvance = defaults.bool(forKey: "view.autoAdvance")
+        showInfo = defaults.object(forKey: "view.showInfo") as? Bool ?? true
+        focusPeaking = defaults.bool(forKey: "view.focusPeaking")
+        showClipping = defaults.bool(forKey: "view.showClipping")
+        simplePanel = defaults.object(forKey: "view.simplePanel") as? Bool ?? true
         copyFormat = defaults.integer(forKey: "pad.copyFormat")
         copyRename = defaults.object(forKey: "pad.copyRename") as? Bool ?? false
         copyMetadata = defaults.object(forKey: "pad.copyMetadata") as? Bool ?? false

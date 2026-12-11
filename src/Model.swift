@@ -214,6 +214,20 @@ final class Session: ObservableObject {
 
     func recount() { taggedCount = photos.reduce(0) { $0 + ($1.tagged ? 1 : 0) } }
 
+    /// Takes photos out (moved to the Trash); the photo after the current one becomes current.
+    func remove(_ ps: [Photo]) {
+        let ids = Set(ps.map { ObjectIdentifier($0) })
+        var keep: Photo?
+        if let c = currentPhoto, let i = visible.firstIndex(where: { $0 === c }) {
+            keep = visible[i...].first { !ids.contains(ObjectIdentifier($0)) }
+                ?? visible[..<i].last { !ids.contains(ObjectIdentifier($0)) }
+        }
+        photos.removeAll { ids.contains(ObjectIdentifier($0)) }
+        if !selection.isDisjoint(with: ids) { selection.subtract(ids) }
+        rebuildVisible(keeping: keep)
+        recount()
+    }
+
     /// Adds a photo at the end (ingest delivers them in capture-time order).
     func append(_ p: Photo) {
         photos.append(p)

@@ -64,7 +64,7 @@ enum ImageDecoder {
     }
 
     static func thumbnail(_ r: SourceRef, maxPixels: Int) -> Decoded? {
-        if r.kind == .cr3 {
+        if r.cr3 != nil {
             guard let d = readJPEG(r, preview: true) ?? readJPEG(r, preview: false),
                   let src = CGImageSourceCreateWithData(d as CFData, nil) else { return nil }
             let opts: [CFString: Any] = [
@@ -82,7 +82,7 @@ enum ImageDecoder {
     /// The loupe's stand-in while the screen image is on its way: the camera's PRVW (1620x1080 on a CR3),
     /// decoded in software, so it never waits for the hardware decoder. Much sharper than a grid thumbnail.
     static func preview(_ r: SourceRef) -> Decoded? {
-        if r.kind == .cr3 {
+        if r.cr3 != nil {
             guard let d = readJPEG(r, preview: true) else { return nil }
             if let t = TurboDecoder.forThisThread, let res = t.decode(d, scale: { _, _ in 1 }) {
                 return Decoded(image: res.image, fullSize: CGSize(width: res.width, height: res.height), isFull: false, surface: res.surface)
@@ -103,7 +103,7 @@ enum ImageDecoder {
     /// Screen-size image: the camera JPEG at half resolution (4096 px on a Canon R5 II).
     /// With a TurboDecoder in software, otherwise through ImageIO (the hardware decoder).
     static func screen(_ r: SourceRef, turbo: TurboDecoder? = nil) -> Decoded? {
-        if r.kind == .cr3 {
+        if r.cr3 != nil {
             guard let d = readJPEG(r, preview: false) else { return nil }
             if let t = turbo, let res = t.decode(d, scale: { w, _ in w > 5000 ? 2 : 1 }) {
                 return Decoded(image: res.image, fullSize: CGSize(width: res.width, height: res.height), isFull: res.image.width >= res.width, surface: res.surface)
@@ -121,7 +121,7 @@ enum ImageDecoder {
 
     /// Full resolution for the 100% view.
     static func full(_ r: SourceRef, turbo: TurboDecoder? = nil) -> Decoded? {
-        if r.kind == .cr3 {
+        if r.cr3 != nil {
             guard let d = readJPEG(r, preview: false) else { return nil }
             if let t = turbo, let res = t.decode(d, scale: { _, _ in 1 }) {
                 return Decoded(image: res.image, fullSize: CGSize(width: res.width, height: res.height), isFull: true, surface: res.surface)
