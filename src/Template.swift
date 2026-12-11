@@ -379,6 +379,8 @@ final class Pad: ObservableObject {
     @Published var showClipping: Bool { didSet { defaults.set(showClipping, forKey: "view.showClipping") } }
     /// Side panel: only culling and copying; ingest, metadata, renaming and the template are hidden.
     @Published var simplePanel: Bool { didSet { defaults.set(simplePanel, forKey: "view.simplePanel") } }
+    /// Loupe and compare on sumi ink instead of washi paper, for judging exposure without a bright surround (B).
+    @Published var darkLoupe: Bool { didSet { defaults.set(darkLoupe, forKey: "view.darkLoupe") } }
     /// Clock corrections per camera body (serial number), in seconds. Kept: a body keeps drifting the same way.
     @Published var clockOffsets: [String: Double] { didSet { defaults.set(clockOffsets, forKey: "clock.offsets") } }
     /// T also sets this colour label (1-5, 0 = none), for Lightroom, which does not read the tag.
@@ -412,6 +414,7 @@ final class Pad: ObservableObject {
         focusPeaking = defaults.bool(forKey: "view.focusPeaking")
         showClipping = defaults.bool(forKey: "view.showClipping")
         simplePanel = defaults.object(forKey: "view.simplePanel") as? Bool ?? true
+        darkLoupe = defaults.bool(forKey: "view.darkLoupe")
         copyFormat = defaults.integer(forKey: "pad.copyFormat")
         copyRename = defaults.object(forKey: "pad.copyRename") as? Bool ?? false
         copyMetadata = defaults.object(forKey: "pad.copyMetadata") as? Bool ?? false

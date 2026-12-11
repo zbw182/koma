@@ -16,11 +16,11 @@ final class MainView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.backgroundColor = NSColor.black.cgColor
+        layer?.backgroundColor = Theme.washi.cgColor
         gridScroll.documentView = grid
         gridScroll.hasVerticalScroller = true
         gridScroll.drawsBackground = true
-        gridScroll.backgroundColor = .black
+        gridScroll.backgroundColor = Theme.washi
         gridScroll.scrollerStyle = .overlay
         gridScroll.contentView.postsBoundsChangedNotifications = true
         addSubview(gridScroll)
@@ -103,8 +103,9 @@ final class Controller: NSObject, NSWindowDelegate {
         window = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         window.title = "Koma"
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.backgroundColor = .black
+        window.appearance = NSAppearance(named: .aqua)
+        window.backgroundColor = Theme.washi
+        window.titlebarAppearsTransparent = true
         window.minSize = NSSize(width: 820, height: 520)
         window.delegate = self
         main = MainView(frame: frame)
@@ -112,6 +113,8 @@ final class Controller: NSObject, NSWindowDelegate {
         main.grid.controller = self
         main.loupe.controller = self
         main.compare.controller = self
+        main.loupe.applyTheme()
+        main.compare.applyTheme()
         let panel = NSHostingView(rootView: SidePanel(session: session, pad: pad, cards: cards, controller: self))
         // The panel gets its frame from MainView, so SwiftUI need not work out its ideal size: without this, every
         // tag, star or label measured the whole panel again (about 80% of the time of a key press).
@@ -528,6 +531,7 @@ final class Controller: NSObject, NSWindowDelegate {
         case "i": toggleInfo()
         case "f": toggleFocusPeaking()
         case "j": toggleClipping()
+        case "b": toggleDarkLoupe()
         default: return false
         }
         return true

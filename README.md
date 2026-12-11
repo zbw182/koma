@@ -7,6 +7,7 @@
 Named after *koma* (コマ, a film/photo frame in Japanese), Koma is an open-source macOS app forked from [Pitpick](https://github.com/woutervellekooppixel/pitpick) by Wouter Vellekoop. It displays the camera's embedded JPEG straight out of RAW files (CR3, ARW, NEF, RAF, ORF, RW2, DNG, JPG, HEIC, TIFF) so you can browse, check 100% focus, tag picks, and copy selections without catalogs or slow RAW development.
 
 ## What's different in Koma
+- **Washi & sumi UI** — warm *washi*-paper gallery surface, *sumi*-ink typography and `「` `」` viewfinder brackets matching the app icon; press **`B`** to toggle the loupe and compare views between paper and dark ink.
 - **Sony ARW fast path** — Sony `.ARW` (and Nikon `.NEF`, Pentax `.PEF`) get the same treatment as Canon `.CR3`: Koma reads the camera's full-size embedded JPEG (8640×5760 on an A1 II) straight out of the file and decodes it on several cores with libjpeg-turbo, so browsing stays sharp, 100% zoom is instant and **Camera JPEG** export works without developing the raw.
 - **Camera info (`I`)** — shutter speed, aperture, ISO, exposure compensation, focal length and lens under every photo in the loupe and in compare.
 - **Focus peaking (`F`) and clipping (`J`)** — sharp edges in green; clipped highlights in red and crushed shadows in blue. Computed in the background and drawn over the photo, also when zoomed.
@@ -32,6 +33,7 @@ Named after *koma* (コマ, a film/photo frame in Japanese), Koma is an open-sou
 | `I` | Camera info (shutter, aperture, ISO, focal length, lens) |
 | `F` | Focus peaking |
 | `J` | Highlight and shadow clipping |
+| `B` | Toggle loupe / compare background (washi paper or dark ink) |
 | `1`–`5`, `0` | Star ratings / clear stars |
 | `6` `7` `8` `9` | Red, yellow, green, blue colour label |
 | `⌘Z`, `⇧⌘Z` | Undo / redo tag, stars, or label |

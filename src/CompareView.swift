@@ -38,7 +38,27 @@ final class CompareView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.backgroundColor = NSColor.black.cgColor
+        layer?.backgroundColor = Theme.washi.cgColor
+    }
+
+    /// Paper or ink, as the loupe (B).
+    func applyTheme() {
+        let dark = controller?.pad.darkLoupe == true
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.backgroundColor = (dark ? Theme.inkMat : Theme.washi).cgColor
+        for pane in panes { style(pane) }
+        CATransaction.commit()
+    }
+
+    private func style(_ pane: Pane) {
+        let dark = controller?.pad.darkLoupe == true
+        let ink = dark ? Theme.washi : Theme.sumi
+        pane.clip.backgroundColor = (dark ? Theme.inkMat : Theme.washi).cgColor
+        pane.frame.fillColor = ink.cgColor
+        pane.frame.strokeColor = nil
+        pane.info.foregroundColor = ink.cgColor
+        pane.info.backgroundColor = (dark ? NSColor(white: 0, alpha: 0.55) : Theme.washi.withAlphaComponent(0.9)).cgColor
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -61,14 +81,10 @@ final class CompareView: NSView {
             pane.image.actions = noAnim
             pane.frame.actions = noAnim
             pane.info.actions = noAnim
-            pane.frame.fillColor = nil
-            pane.frame.strokeColor = NSColor.white.cgColor
-            pane.frame.lineWidth = 2
             pane.info.fontSize = 12
             pane.info.truncationMode = .end
-            pane.info.foregroundColor = NSColor(white: 0.92, alpha: 1).cgColor
-            pane.info.backgroundColor = NSColor(white: 0, alpha: 0.55).cgColor
             pane.info.cornerRadius = 4
+            style(pane)
             pane.info.contentsScale = window?.backingScaleFactor ?? 2
             pane.clip.addSublayer(pane.image)
             pane.clip.addSublayer(pane.info)
@@ -142,7 +158,8 @@ final class CompareView: NSView {
             pane.rect = r
             pane.clip.frame = r
             let local = CGRect(origin: .zero, size: r.size)
-            pane.frame.path = i == active && panes.count > 1 ? CGPath(rect: local.insetBy(dx: 1, dy: 1), transform: nil) : nil
+            pane.frame.path = i == active && panes.count > 1
+                ? Theme.bracketPath(in: local.insetBy(dx: 5, dy: 5), arm: min(40, local.width * 0.12), thickness: 4, flipped: false) : nil
             layoutInfo(pane, in: local)
             guard pane.fullSize.width > 0, pane.image.contents != nil else { pane.image.isHidden = true; continue }
             pane.image.isHidden = false

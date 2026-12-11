@@ -44,7 +44,7 @@ final class LoupeView: NSView {
         super.init(frame: frame)
         layer = root
         wantsLayer = true
-        root.backgroundColor = NSColor.black.cgColor
+        root.backgroundColor = Theme.washi.cgColor
         let noAnim: [String: CAAction] = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull(),
                                           "transform": NSNull(), "hidden": NSNull(), "string": NSNull(),
                                           "frame": NSNull(), "path": NSNull(), "backgroundColor": NSNull()]
@@ -59,9 +59,7 @@ final class LoupeView: NSView {
         imageLayer.addSublayer(overlayLayer)
         exifLayer.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
         exifLayer.fontSize = 12
-        exifLayer.foregroundColor = NSColor(white: 0.72, alpha: 1).cgColor
         exifLayer.truncationMode = .end
-        barLayer.backgroundColor = NSColor(white: 0, alpha: 0.6).cgColor
         imageLayer.contentsGravity = .resize
         imageLayer.minificationFilter = .trilinear
         imageLayer.magnificationFilter = .linear
@@ -69,23 +67,47 @@ final class LoupeView: NSView {
         for t in [infoLayer, starsLayer, hintLayer] {
             t.font = NSFont.systemFont(ofSize: 13, weight: .medium)
             t.fontSize = 13
-            t.foregroundColor = NSColor(white: 0.85, alpha: 1).cgColor
             t.truncationMode = .middle
         }
         starsLayer.fontSize = 17
-        starsLayer.foregroundColor = NSColor.white.cgColor
         starsLayer.alignmentMode = .right
         hintLayer.alignmentMode = .center
-        hintLayer.foregroundColor = NSColor(white: 0.7, alpha: 1).cgColor
 
-        badgeLayer.cornerRadius = 7
+        badgeLayer.cornerRadius = 6
         badgeLayer.borderWidth = 2
         checkLayer.fillColor = nil
-        checkLayer.strokeColor = NSColor.black.cgColor
         checkLayer.lineWidth = 3.4
         checkLayer.lineCap = .round
         checkLayer.lineJoin = .round
         labelLayer.cornerRadius = 4
+        applyTheme()
+    }
+
+    private var dark: Bool { controller?.pad.darkLoupe == true }
+    /// On paper the photo sits like a print with a margin around it; on ink it fills the view.
+    private var margin: CGFloat { dark ? 6 : 26 }
+
+    /// Washi paper (the photo as a print) or sumi ink (View > Dark Loupe Background, B).
+    func applyTheme() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let ink = dark ? Theme.washi : Theme.sumi
+        root.backgroundColor = (dark ? Theme.inkMat : Theme.washi).cgColor
+        barLayer.backgroundColor = (dark ? NSColor(white: 0, alpha: 0.6) : Theme.washi.withAlphaComponent(0.94)).cgColor
+        barLayer.borderColor = Theme.hairline.cgColor
+        barLayer.borderWidth = dark ? 0 : 1
+        infoLayer.foregroundColor = ink.cgColor
+        starsLayer.foregroundColor = ink.cgColor
+        exifLayer.foregroundColor = (dark ? NSColor(white: 0.72, alpha: 1) : Theme.sumiSoft).cgColor
+        hintLayer.foregroundColor = (dark ? NSColor(white: 0.7, alpha: 1) : Theme.sumiSoft).cgColor
+        // a print on paper casts a soft shadow; on ink it does not need one
+        imageLayer.shadowColor = NSColor.black.cgColor
+        imageLayer.shadowOpacity = dark ? 0 : 0.22
+        imageLayer.shadowRadius = 14
+        imageLayer.shadowOffset = CGSize(width: 0, height: -4)
+        CATransaction.commit()
+        relayout()
+        updateInfo()
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -179,11 +201,21 @@ final class LoupeView: NSView {
         Orientation.swapsAxes(orientation) ? CGSize(width: fullSize.height, height: fullSize.width) : fullSize
     }
 
+    private var barHeight: CGFloat { controller?.pad.showInfo == true ? 58 : 38 }
+
+    /// The area a fit-size photo sits in: above the HUD bar on washi paper so the print never overlaps it.
+    private var fitArea: CGRect {
+        if dark { return bounds.insetBy(dx: margin, dy: margin) }
+        let bottom = barHeight + 16
+        let h = max(20, bounds.height - bottom - margin)
+        return CGRect(x: bounds.minX + margin, y: bounds.minY + bottom, width: max(20, bounds.width - margin * 2), height: h)
+    }
+
     private var pointsPerPixel: CGFloat {
         if zoomed { return 1 / (window?.backingScaleFactor ?? 2) }
         let d = displayedPixelSize
         guard d.width > 0, d.height > 0 else { return 1 }
-        let avail = bounds.insetBy(dx: 6, dy: 6)
+        let avail = fitArea
         return min(avail.width / d.width, avail.height / d.height)
     }
 
@@ -191,10 +223,10 @@ final class LoupeView: NSView {
     private var fitRect: CGRect {
         let d = displayedPixelSize
         guard d.width > 0 else { return .zero }
-        let avail = bounds.insetBy(dx: 6, dy: 6)
+        let avail = fitArea
         let s = min(avail.width / d.width, avail.height / d.height)
         let w = d.width * s, h = d.height * s
-        return CGRect(x: bounds.midX - w / 2, y: bounds.midY - h / 2, width: w, height: h)
+        return CGRect(x: avail.midX - w / 2, y: avail.midY - h / 2, width: w, height: h)
     }
 
     func relayout() {
@@ -214,8 +246,10 @@ final class LoupeView: NSView {
         let swap = Orientation.swapsAxes(orientation)
         imageLayer.setAffineTransform(.identity)
         imageLayer.bounds = CGRect(x: 0, y: 0, width: swap ? dh : dw, height: swap ? dw : dh)
+        imageLayer.shadowPath = CGPath(rect: imageLayer.bounds, transform: nil)
         overlayLayer.frame = imageLayer.bounds
-        var pos = CGPoint(x: b.midX, y: b.midY)
+        let avail = fitArea
+        var pos = CGPoint(x: avail.midX, y: avail.midY)
         if zoomed {
             pos.x = b.midX + (0.5 - zoomCenter.x) * dw
             pos.y = b.midY + (0.5 - zoomCenter.y) * dh
@@ -274,8 +308,11 @@ final class LoupeView: NSView {
         infoLayer.string = info
         starsLayer.string = p.rating > 0 ? String(repeating: "★", count: p.rating) : ""
         badgeLayer.isHidden = false
-        badgeLayer.backgroundColor = p.tagged ? NSColor.white.cgColor : NSColor(white: 0, alpha: 0.4).cgColor
-        badgeLayer.borderColor = p.tagged ? NSColor.white.cgColor : NSColor(white: 1, alpha: 0.6).cgColor
+        // tagged: a solid hanko in the ink colour with a tick in the paper colour
+        let ink = dark ? Theme.washi : Theme.sumi, paper = dark ? Theme.inkMat : Theme.washi
+        badgeLayer.backgroundColor = p.tagged ? ink.cgColor : paper.withAlphaComponent(0.5).cgColor
+        badgeLayer.borderColor = p.tagged ? ink.cgColor : ink.withAlphaComponent(0.45).cgColor
+        checkLayer.strokeColor = paper.cgColor
         checkLayer.isHidden = !p.tagged
         if let l = p.label {
             labelLayer.isHidden = false

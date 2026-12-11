@@ -48,6 +48,13 @@ extension Controller: NSMenuItemValidation {
     @objc func menuToggleInfo(_ sender: Any?) { toggleInfo() }
     @objc func menuToggleFocusPeaking(_ sender: Any?) { toggleFocusPeaking() }
     @objc func menuToggleClipping(_ sender: Any?) { toggleClipping() }
+    @objc func menuToggleDarkLoupe(_ sender: Any?) { toggleDarkLoupe() }
+
+    func toggleDarkLoupe() {
+        pad.darkLoupe.toggle()
+        main.loupe.applyTheme()
+        main.compare.applyTheme()
+    }
     @objc func menuToggleSimplePanel(_ sender: Any?) { pad.simplePanel.toggle() }
     @objc func menuMoveToTrash(_ sender: Any?) { moveToTrash() }
 
@@ -56,6 +63,7 @@ extension Controller: NSMenuItemValidation {
         case #selector(menuToggleInfo(_:)): item.state = pad.showInfo ? .on : .off
         case #selector(menuToggleFocusPeaking(_:)): item.state = pad.focusPeaking ? .on : .off
         case #selector(menuToggleClipping(_:)): item.state = pad.showClipping ? .on : .off
+        case #selector(menuToggleDarkLoupe(_:)): item.state = pad.darkLoupe ? .on : .off
         case #selector(menuToggleSimplePanel(_:)): item.state = pad.simplePanel ? .on : .off
         case #selector(menuAutoAdvance(_:)): item.state = autoAdvance ? .on : .off
         case #selector(menuMoveToTrash(_:)):

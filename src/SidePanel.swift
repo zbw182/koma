@@ -54,19 +54,19 @@ struct SidePanel: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color(white: 0.105))
-        .environment(\.colorScheme, .dark)
+        .background(Theme.washiDeepC)
+        .overlay(alignment: .leading) { Rectangle().fill(Theme.hairlineC).frame(width: 1) }
+        .environment(\.colorScheme, .light)
+        .tint(Theme.sumiC)
+        .foregroundStyle(Theme.sumiC)
+        .buttonStyle(InkButtonStyle(prominent: false))
         }
     }
 
     // MARK: building blocks
 
-    private func title(_ s: String) -> some View {
-        Text(s.uppercased())
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.secondary)
-            .tracking(0.6)
-    }
+    /// Section titles open with the icon's 「, in ink, over a hairline.
+    private func title(_ s: String) -> some View { SectionTitle(text: s) }
 
     private func short(_ path: String) -> String { (path as NSString).abbreviatingWithTildeInPath }
 
@@ -119,6 +119,12 @@ struct SidePanel: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 8) {
+                Text("「コマ」").font(.system(size: 17, weight: .heavy)).tracking(-0.5)
+                Text("KOMA").font(.system(size: 10, weight: .bold)).tracking(2.4).foregroundStyle(Theme.sumiSoftC)
+                Spacer()
+            }
+            .padding(.bottom, 6)
             Text(session.title)
                 .font(.system(size: 15, weight: .semibold))
                 .lineLimit(2)
@@ -140,7 +146,7 @@ struct SidePanel: View {
                 Spacer()
                 Text(pad.simplePanel ? "All options" : "Simple")
                     .font(.system(size: 11))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Theme.sumiC)
                     .onTapGesture { pad.simplePanel.toggle() }
                     .help(pad.simplePanel
                           ? "Show ingest, job metadata, renaming and the metadata template (⇧⌘P)"
@@ -158,7 +164,8 @@ struct SidePanel: View {
             .font(.system(size: 12))
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color(white: 0.2)))
+            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.cardC))
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.hairlineC, lineWidth: 1))
     }
 
     private func busy(_ b: String) -> some View {
@@ -259,6 +266,7 @@ struct SidePanel: View {
             preview("→ \(pad.v.folderName.isEmpty ? "job folder" : pad.v.folderName)/\(pad.v.rawFolder)")
             if ingestable {
                 Button("Ingest \(session.photos.count) photos") { controller.ingest() }
+                    .buttonStyle(InkButtonStyle())
                     .disabled(session.photos.isEmpty || session.busy != nil)
             } else {
                 preview("These photos are already in your ingest folder.")
@@ -284,12 +292,12 @@ struct SidePanel: View {
                 if !pad.backupRoot.isEmpty {
                     Text("Off")
                         .font(.system(size: 11))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Theme.sumiC)
                         .onTapGesture { pad.backupRoot = "" }
                 }
                 Text("Choose…")
                     .font(.system(size: 11))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Theme.sumiC)
                     .onTapGesture { controller.chooseBackupRoot() }
             }
             .help("A second copy of every photo during the ingest, on another disk: read once from the card, written twice.")
@@ -359,6 +367,7 @@ struct SidePanel: View {
             HStack(spacing: 8) {
                 WithCounts(counts: session.counts) {
                     Button(pad.copyFormat == 1 ? "Export \(count) JPEGs" : "Copy \(count) photos") { controller.copySelection(rename: pad.copyRename, withMetadata: pad.copyMetadata) }
+                        .buttonStyle(InkButtonStyle())
                         .disabled(count == 0 || session.busy != nil)
                 }
                 if session.lastCopyFolder != nil { Button("Show in Finder") { controller.revealLastCopy() } }
@@ -453,7 +462,7 @@ private struct FilterBar: View {
             if filtering {
                 Text("Show all")
                     .font(.system(size: 11))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Theme.sumiC)
                     .onTapGesture { controller.clearFilters() }
             }
         }
@@ -506,10 +515,7 @@ private struct KeysSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("KEYS")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .tracking(0.6)
+            SectionTitle(text: "Keys")
             Toggle("Next photo after a tag, stars or label", isOn: $pad.autoAdvance)
                 .toggleStyle(.checkbox)
                 .font(.system(size: 12))
@@ -536,6 +542,7 @@ private struct KeysSection: View {
                 Text("P person shown in this photo")
                 Text("⌘Y copy selection to folder  ·  ⌘⌫ to Trash")
                 Text("I camera info  ·  F focus peaking  ·  J clipping")
+                Text("B loupe on paper or ink")
                 Text("E edit in Lightroom")
                 Text("⇥ panel  ·  ⌘+ and ⌘- thumbnail size")
             }
@@ -554,10 +561,7 @@ private struct ClocksSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("CAMERA CLOCKS")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .tracking(0.6)
+            SectionTitle(text: "Camera clocks")
             ForEach(bodies) { b in
                 HStack(spacing: 8) {
                     Text(b.name).font(.system(size: 12)).lineLimit(1)
@@ -565,7 +569,7 @@ private struct ClocksSection: View {
                     Spacer(minLength: 4)
                     Text(offsets[b.id].map { ExifDate.offsetText($0) } ?? "+0:00:00")
                         .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(offsets[b.id] == nil ? Color.secondary : Color.accentColor)
+                        .foregroundStyle(offsets[b.id] == nil ? Color.secondary : Theme.sumiC)
                         .onTapGesture { controller.editClockOffset(b) }
                         .help("Click to correct this camera's clock")
                 }
@@ -573,7 +577,7 @@ private struct ClocksSection: View {
             HStack(spacing: 6) {
                 Text("Same moment")
                     .font(.system(size: 12))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Theme.sumiC)
                     .onTapGesture { controller.syncClocks() }
                 Text("· two photos of one moment selected, one per camera")
                     .font(.system(size: 11))
@@ -614,9 +618,9 @@ private struct Chip: View {
             .font(.system(size: 11.5))
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(RoundedRectangle(cornerRadius: 4).fill(on ? Color(white: 0.32) : Color.clear))
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color(white: 0.3), lineWidth: on ? 0 : 1))
-            .foregroundStyle(on ? Color.primary : Color.secondary)
+            .background(RoundedRectangle(cornerRadius: 4).fill(on ? Theme.sumiC : Color.clear))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.hairlineC, lineWidth: on ? 0 : 1))
+            .foregroundStyle(on ? Theme.washiC : Theme.sumiSoftC)
             .contentShape(Rectangle())
             .onTapGesture(perform: tap)
     }

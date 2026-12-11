@@ -79,7 +79,7 @@ final class GridView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext, let c = controller else { return }
-        ctx.setFillColor(NSColor.black.cgColor)
+        ctx.setFillColor(Theme.washi.cgColor)
         ctx.fill(dirtyRect)
         let list = photos
         if list.isEmpty {
@@ -111,23 +111,34 @@ final class GridView: NSView {
             ? "Nothing tagged yet. Press T to tag, ⌘T shows everything again."
             : "No photos match the filter. ⌥⌘0 shows everything again." }
         else { text = "No photos found in this folder." }
-        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: NSColor(white: 0.6, alpha: 1)]
+        let vr = visibleRect
+        // the app's mark, quietly: 「コマ」 in pale ink on the paper
+        if c.session.loading == nil, let ctx = NSGraphicsContext.current?.cgContext {
+            let mark = CGRect(x: vr.midX - 70, y: vr.midY - 150, width: 140, height: 140)
+            Theme.drawBrackets(ctx, in: mark, arm: 34, thickness: 7, color: Theme.hairline)
+            let ma: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 50, weight: .heavy), .foregroundColor: Theme.hairline]
+            let ms = "コマ" as NSString
+            let msz = ms.size(withAttributes: ma)
+            ms.draw(at: CGPoint(x: mark.midX - msz.width / 2, y: mark.midY - msz.height / 2), withAttributes: ma)
+        }
+        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: Theme.sumiSoft]
         let s = text as NSString
         let size = s.size(withAttributes: attrs)
-        let vr = visibleRect
-        s.draw(at: CGPoint(x: vr.midX - size.width / 2, y: vr.midY - size.height / 2), withAttributes: attrs)
+        s.draw(at: CGPoint(x: vr.midX - size.width / 2, y: vr.midY + 14), withAttributes: attrs)
     }
 
     private func drawCell(_ ctx: CGContext, _ p: Photo, _ r: CGRect, current: Bool, selected: Bool) {
-        let bg = current ? NSColor(white: 0.26, alpha: 1) : selected ? NSColor(white: 0.19, alpha: 1) : NSColor(white: 0.09, alpha: 1)
-        ctx.setFillColor(bg.cgColor)
-        ctx.addPath(CGPath(roundedRect: r, cornerWidth: 5, cornerHeight: 5, transform: nil))
+        // a paper card; selected ones sit in a deeper tone, the current one gets the icon's 「」 brackets
+        let card = CGPath(roundedRect: r, cornerWidth: 4, cornerHeight: 4, transform: nil)
+        ctx.setFillColor((selected ? Theme.selectedCard : Theme.card).cgColor)
+        ctx.addPath(card)
         ctx.fillPath()
-        if selected {
-            ctx.setStrokeColor(NSColor(white: 0.62, alpha: 1).cgColor)
-            ctx.setLineWidth(1.5)
-            ctx.addPath(CGPath(roundedRect: r.insetBy(dx: 0.75, dy: 0.75), cornerWidth: 5, cornerHeight: 5, transform: nil))
-            ctx.strokePath()
+        ctx.setStrokeColor((p.tagged ? Theme.sumi : Theme.hairline).cgColor)
+        ctx.setLineWidth(p.tagged ? 2 : 1)
+        ctx.addPath(CGPath(roundedRect: r.insetBy(dx: p.tagged ? 1 : 0.5, dy: p.tagged ? 1 : 0.5), cornerWidth: 4, cornerHeight: 4, transform: nil))
+        ctx.strokePath()
+        if current {
+            Theme.drawBrackets(ctx, in: r.insetBy(dx: -5, dy: -5), arm: min(30, r.width * 0.2), thickness: 3, color: Theme.sumi)
         }
 
         let imgArea = CGRect(x: r.minX + 6, y: r.minY + 6, width: r.width - 12, height: imageHeight)
@@ -146,25 +157,19 @@ final class GridView: NSView {
             }
         }
 
-        if p.tagged {
-            ctx.setStrokeColor(NSColor.white.cgColor)
-            ctx.setLineWidth(2.5)
-            ctx.addPath(CGPath(roundedRect: r.insetBy(dx: 1.25, dy: 1.25), cornerWidth: 5, cornerHeight: 5, transform: nil))
-            ctx.strokePath()
-        }
         drawTagBox(ctx, tagRect(r), on: p.tagged)
         if p.locked { drawLock(ctx, left: tagRect(r)) }
 
         // name and stars
         let nameAttrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 10.5),
-            .foregroundColor: NSColor(white: current ? 0.95 : 0.62, alpha: 1),
+            .font: NSFont.systemFont(ofSize: 10.5, weight: current ? .semibold : .regular),
+            .foregroundColor: current ? Theme.sumi : Theme.sumiSoft,
         ]
         let labelY = r.maxY - labelHeight - 1
         var nameX = r.minX + 7
         if p.rating > 0 {
             let stars = String(repeating: "★", count: p.rating) as NSString
-            let sa: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 10.5), .foregroundColor: NSColor(white: 0.95, alpha: 1)]
+            let sa: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 10.5), .foregroundColor: Theme.sumi]
             stars.draw(at: CGPoint(x: nameX, y: labelY + 3), withAttributes: sa)
             nameX += stars.size(withAttributes: sa).width + 6
         }
@@ -179,22 +184,23 @@ final class GridView: NSView {
     /// A small padlock left of the tag box: protected in the camera.
     private func drawLock(_ ctx: CGContext, left tag: CGRect) {
         let body = CGRect(x: tag.minX - 17, y: tag.midY - 1, width: 10, height: 8)
-        ctx.setFillColor(NSColor(white: 1, alpha: 0.9).cgColor)
+        ctx.setFillColor(Theme.sumi.cgColor)
         ctx.addPath(CGPath(roundedRect: body, cornerWidth: 1.5, cornerHeight: 1.5, transform: nil))
         ctx.fillPath()
-        ctx.setStrokeColor(NSColor(white: 1, alpha: 0.9).cgColor)
+        ctx.setStrokeColor(Theme.sumi.cgColor)
         ctx.setLineWidth(1.5)
         ctx.addArc(center: CGPoint(x: body.midX, y: body.minY), radius: 3, startAngle: .pi, endAngle: 0, clockwise: false)
         ctx.strokePath()
     }
 
     private func drawTagBox(_ ctx: CGContext, _ r: CGRect, on: Bool) {
-        let path = CGPath(roundedRect: r, cornerWidth: 4, cornerHeight: 4, transform: nil)
+        let path = CGPath(roundedRect: r, cornerWidth: 3, cornerHeight: 3, transform: nil)
         if on {
-            ctx.setFillColor(NSColor.white.cgColor)
+            // a sumi hanko with a paper-white tick
+            ctx.setFillColor(Theme.sumi.cgColor)
             ctx.addPath(path)
             ctx.fillPath()
-            ctx.setStrokeColor(NSColor.black.cgColor)
+            ctx.setStrokeColor(Theme.washi.cgColor)
             ctx.setLineWidth(2.2)
             ctx.setLineCap(.round)
             ctx.setLineJoin(.round)
@@ -203,24 +209,24 @@ final class GridView: NSView {
             ctx.addLine(to: CGPoint(x: r.maxX - 4.5, y: r.minY + 5.5))
             ctx.strokePath()
         } else {
-            ctx.setFillColor(NSColor(white: 0, alpha: 0.35).cgColor)
+            ctx.setFillColor(Theme.card.withAlphaComponent(0.7).cgColor)
             ctx.addPath(path)
             ctx.fillPath()
-            ctx.setStrokeColor(NSColor(white: 1, alpha: 0.55).cgColor)
+            ctx.setStrokeColor(Theme.sumi.withAlphaComponent(0.45).cgColor)
             ctx.setLineWidth(1.2)
-            ctx.addPath(CGPath(roundedRect: r.insetBy(dx: 0.6, dy: 0.6), cornerWidth: 4, cornerHeight: 4, transform: nil))
+            ctx.addPath(CGPath(roundedRect: r.insetBy(dx: 0.6, dy: 0.6), cornerWidth: 3, cornerHeight: 3, transform: nil))
             ctx.strokePath()
         }
     }
 
     func redraw(_ p: Photo) {
         guard let i = photos.firstIndex(where: { $0 === p }) else { return }
-        setNeedsDisplay(cellRect(i).insetBy(dx: -3, dy: -3))
+        setNeedsDisplay(cellRect(i).insetBy(dx: -7, dy: -7))
     }
 
     func redraw(index i: Int) {
         guard i >= 0, i < photos.count else { return }
-        setNeedsDisplay(cellRect(i).insetBy(dx: -3, dy: -3))
+        setNeedsDisplay(cellRect(i).insetBy(dx: -7, dy: -7))
     }
 
     func redrawThumb(id: Int) {
