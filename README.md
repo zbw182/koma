@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="128" alt="Koma app icon">
+
 # Koma (コマ)
 
 **Fast RAW photo culling and copying for macOS.**
