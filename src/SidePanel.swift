@@ -19,6 +19,16 @@ struct SidePanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
+                if !session.photos.isEmpty && (!session.peopleClusters.isEmpty || session.faceScanStatus != nil) {
+                    PeopleFilterSection(
+                        clusters: session.peopleClusters,
+                        selected: session.selectedPeople,
+                        matchAll: session.matchAllPeople,
+                        expanded: session.showAllPeople,
+                        scanStatus: session.faceScanStatus,
+                        controller: controller
+                    )
+                }
                 if !cards.cards.isEmpty { cardsSection }
                 if session.readOnly { banner }
                 if let b = session.busy { busy(b) }
@@ -623,5 +633,137 @@ private struct Chip: View {
             .foregroundStyle(on ? Theme.washiC : Theme.sumiSoftC)
             .contentShape(Rectangle())
             .onTapGesture(perform: tap)
+    }
+}
+
+/// Detected people in the open folder: click avatars to filter, right-click to name, merge or hide.
+private struct PeopleFilterSection: View {
+    let clusters: [PersonCluster]
+    let selected: Set<String>
+    let matchAll: Bool
+    let expanded: Bool
+    let scanStatus: String?
+    let controller: Controller
+
+    private let maxCollapsed = 12
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                SectionTitle(text: clusters.isEmpty ? "People" : "People (\(clusters.count))")
+                if scanStatus != nil {
+                    ProgressView().controlSize(.mini)
+                }
+            }
+            if let st = scanStatus {
+                Text(st)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+            if !clusters.isEmpty {
+                let shown = expanded ? clusters : Array(clusters.prefix(maxCollapsed))
+                let cols = [GridItem(.adaptive(minimum: 50, maximum: 60), spacing: 8)]
+                LazyVGrid(columns: cols, alignment: .leading, spacing: 8) {
+                    ForEach(shown) { person in
+                        let isSelected = selected.contains(person.id)
+                        let dimmed = !selected.isEmpty && !isSelected
+                        PersonAvatarTile(person: person, isSelected: isSelected, dimmed: dimmed)
+                            .onTapGesture { controller.togglePersonFilter(person.id) }
+                            .contextMenu {
+                                Button(person.name == nil ? "Name Person…" : "Rename…") {
+                                    controller.promptNamePerson(person)
+                                }
+                                let others = clusters.filter { $0.id != person.id }
+                                if !others.isEmpty {
+                                    Menu("Merge Into") {
+                                        ForEach(others.prefix(20)) { target in
+                                            Button(target.name ?? "Person (\(target.count) photos)") {
+                                                controller.mergePerson(person, into: target)
+                                            }
+                                        }
+                                    }
+                                }
+                                if person.savedID != nil {
+                                    Button("Forget Saved Name") {
+                                        controller.forgetPerson(person)
+                                    }
+                                }
+                                Button("Hide in This Folder") {
+                                    controller.hidePerson(person)
+                                }
+                                Divider()
+                                Button("Rescan Faces") {
+                                    controller.rescanFaces()
+                                }
+                            }
+                    }
+                }
+                HStack(spacing: 8) {
+                    if selected.count > 1 {
+                        Chip(title: "All", on: matchAll) { controller.setMatchAllPeople(true) }
+                        Chip(title: "Any", on: !matchAll) { controller.setMatchAllPeople(false) }
+                    }
+                    if !selected.isEmpty {
+                        Text("Clear")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.sumiC)
+                            .onTapGesture { controller.clearPeopleFilter() }
+                    }
+                    Spacer()
+                    if clusters.count > maxCollapsed {
+                        Text(expanded ? "Show fewer" : "Show all \(clusters.count)")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.sumiSoftC)
+                            .onTapGesture { controller.session.showAllPeople.toggle() }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct PersonAvatarTile: View {
+    let person: PersonCluster
+    let isSelected: Bool
+    let dimmed: Bool
+
+    var body: some View {
+        VStack(spacing: 3) {
+            ZStack(alignment: .bottomTrailing) {
+                Image(nsImage: person.avatar)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 42, height: 42)
+                    .clipShape(Circle())
+                    .overlay(
+                        Circle()
+                            .stroke(isSelected ? Theme.sumiC : Theme.hairlineC, lineWidth: isSelected ? 2.5 : 1)
+                    )
+                    .padding(1)
+                Text("\(person.count)")
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(isSelected ? Theme.washiC : Theme.sumiC)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(
+                        Capsule().fill(isSelected ? Theme.sumiC : Theme.cardC)
+                    )
+                    .overlay(
+                        Capsule().stroke(isSelected ? Theme.washiC : Theme.hairlineC, lineWidth: 0.75)
+                    )
+                    .offset(x: 3, y: 2)
+            }
+            if let name = person.name {
+                Text(name)
+                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(Theme.sumiC)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: 54)
+            }
+        }
+        .opacity(dimmed ? 0.42 : 1)
+        .contentShape(Rectangle())
+        .help((person.name.map { "\($0) — " } ?? "") + "\(person.count) photo\(person.count == 1 ? "" : "s"). Click to filter, right-click to name or merge.")
     }
 }

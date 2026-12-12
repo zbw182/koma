@@ -27,6 +27,11 @@ else
 fi
 cp app/Info.plist "$APP/Contents/"
 cp app/AppIcon.icns "$APP/Contents/Resources/"
+if [[ -d "vendor/face-model/ArcFaceR50.mlmodelc" ]]; then
+  cp -R "vendor/face-model/ArcFaceR50.mlmodelc" "$APP/Contents/Resources/"
+elif [[ -d "vendor/face-model/MobileFaceNet.mlmodelc" ]]; then
+  cp -R "vendor/face-model/MobileFaceNet.mlmodelc" "$APP/Contents/Resources/"
+fi
 
 # Bundle exiftool (Phil Harvey); it runs on the perl that ships with macOS.
 # Set EXIFTOOL_DIR if yours is not the Homebrew one.

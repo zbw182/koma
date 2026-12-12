@@ -74,6 +74,7 @@ final class Controller: NSObject, NSWindowDelegate {
     let pipeline = ImagePipeline()
     let writer = StateWriter()
     let cards = CardWatcher()
+    let faces = FaceCoordinator()
     var window: NSWindow!
     var main: MainView!
     private var direction = 1
@@ -94,6 +95,19 @@ final class Controller: NSObject, NSWindowDelegate {
         pipeline.onFullReady = { [weak self] id in self?.screenReady(id) }
         writer.labelNames = { [weak self] in self?.pad.v.labelNames ?? [] }
         writer.onError = { [weak self] msg in self?.session.message = msg }
+        faces.isBrowsingBusy = { [weak self] in self?.pipeline.isBusyBrowsing ?? false }
+        faces.onUpdate = { [weak self] clusters, status in
+            guard let self = self else { return }
+            self.session.peopleClusters = clusters
+            self.session.faceScanStatus = status
+            let valid = Set(clusters.map(\.id))
+            if !self.session.selectedPeople.isSubset(of: valid) {
+                self.session.selectedPeople.formIntersection(valid)
+            }
+            if !self.session.selectedPeople.isEmpty {
+                self.filterChanged()
+            }
+        }
     }
 
     // MARK: window
@@ -267,6 +281,7 @@ final class Controller: NSObject, NSWindowDelegate {
     /// An empty grid with "Reading..." while a folder is read.
     private func clearForReading(roots: [URL], title: String) {
         pipeline.reset()
+        faces.reset()
         session.setPhotos([], roots: roots)
         session.loading = "Reading..."
         session.mode = .grid
@@ -313,6 +328,7 @@ final class Controller: NSObject, NSWindowDelegate {
         session.message = photos.isEmpty ? nil : "Read \(photos.count) photos in \(took)." + continuing
         main.grid.scrollToCurrent()
         applyMode()
+        faces.startScan(photos: photos, roots: roots)
         updatePrefetch()
         NSDocumentController.shared.noteNewRecentDocumentURL(roots[0])
         // exiftool ready before the first tag or ingest; not during the first read, which it slowed by ~120 ms
@@ -850,6 +866,89 @@ final class Controller: NSObject, NSWindowDelegate {
         session.onlyTagged = false
         session.minRating = 0
         session.labelFilter = nil
+        session.selectedPeople = []
+        filterChanged()
+    }
+
+    // MARK: face / people filter
+
+    func togglePersonFilter(_ id: String) {
+        if session.selectedPeople.contains(id) {
+            session.selectedPeople.remove(id)
+        } else {
+            session.selectedPeople.insert(id)
+        }
+        filterChanged()
+    }
+
+    func setMatchAllPeople(_ all: Bool) {
+        session.matchAllPeople = all
+        if session.selectedPeople.count > 1 { filterChanged() }
+    }
+
+    func clearPeopleFilter() {
+        guard !session.selectedPeople.isEmpty else { return }
+        session.selectedPeople = []
+        filterChanged()
+    }
+
+    func rescanFaces() {
+        guard !session.photos.isEmpty else { return }
+        session.selectedPeople = []
+        filterChanged()
+        faces.startScan(photos: session.photos, roots: session.roots, forceRescan: true)
+    }
+
+    @objc func menuRescanFaces(_ sender: Any?) { rescanFaces() }
+
+    func promptNamePerson(_ cluster: PersonCluster) {
+        let alert = NSAlert()
+        alert.messageText = cluster.name == nil ? "Name Person" : "Rename Person"
+        alert.informativeText = "Koma saves this face profile so it will automatically recognize and filter this person in other folders too. Use an existing name to merge."
+        let tf = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        tf.stringValue = cluster.name ?? ""
+        tf.placeholderString = "Person's name"
+        alert.accessoryView = tf
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = tf
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard response == .alertFirstButtonReturn, let self = self else { return }
+            let name = tf.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { return }
+            let wasSelected = self.session.selectedPeople.contains(cluster.id)
+            self.faces.nameCluster(cluster, as: name)
+            if wasSelected {
+                DispatchQueue.main.async {
+                    if let updated = self.session.peopleClusters.first(where: { $0.name?.caseInsensitiveCompare(name) == .orderedSame }) {
+                        self.session.selectedPeople.insert(updated.id)
+                        self.filterChanged()
+                    }
+                }
+            }
+        }
+    }
+
+    func forgetPerson(_ cluster: PersonCluster) {
+        guard let sid = cluster.savedID else { return }
+        session.selectedPeople.remove(cluster.id)
+        faces.forgetSavedPerson(id: sid)
+        filterChanged()
+    }
+
+    func mergePerson(_ source: PersonCluster, into target: PersonCluster) {
+        let wasSelected = session.selectedPeople.contains(source.id)
+        session.selectedPeople.remove(source.id)
+        faces.mergeCluster(source, into: target)
+        if wasSelected {
+            session.selectedPeople.insert(target.id)
+        }
+        filterChanged()
+    }
+
+    func hidePerson(_ cluster: PersonCluster) {
+        session.selectedPeople.remove(cluster.id)
+        faces.hideCluster(cluster)
         filterChanged()
     }
 

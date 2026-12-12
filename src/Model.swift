@@ -131,6 +131,16 @@ final class Session: ObservableObject {
     @Published var minRating = 0
     /// Show only photos with this colour label (nil = any).
     @Published var labelFilter: ColorLabel?
+    /// Detected / clustered people in the open folder.
+    @Published var peopleClusters: [PersonCluster] = []
+    /// Live face-scanning progress message while background scan runs.
+    @Published var faceScanStatus: String?
+    /// Active person cluster IDs selected for filtering.
+    @Published var selectedPeople: Set<String> = []
+    /// When 2+ people are selected: true = photo must contain ALL selected people, false = ANY.
+    @Published var matchAllPeople = true
+    /// Whether all detected people (beyond the initial 12) are expanded in the side panel.
+    @Published var showAllPeople = false
     let counts = Counts()
     /// Not published: `counts.tagged` is, and only the texts with a count follow it.
     private(set) var taggedCount = 0 { didSet { if counts.tagged != taggedCount { counts.tagged = taggedCount } } }
@@ -169,10 +179,24 @@ final class Session: ObservableObject {
 
     var currentPhoto: Photo? { visible.indices.contains(currentIndex) ? visible[currentIndex] : nil }
 
-    var filtering: Bool { onlyTagged || minRating > 0 || labelFilter != nil }
+    var filtering: Bool { onlyTagged || minRating > 0 || labelFilter != nil || !selectedPeople.isEmpty }
 
     func passes(_ p: Photo) -> Bool {
-        (!onlyTagged || p.tagged) && p.rating >= minRating && (labelFilter == nil || p.label == labelFilter)
+        if onlyTagged && !p.tagged { return false }
+        if p.rating < minRating { return false }
+        if let lf = labelFilter, p.label != lf { return false }
+        if !selectedPeople.isEmpty {
+            let active = peopleClusters.filter { selectedPeople.contains($0.id) }
+            if !active.isEmpty {
+                let path = p.url.standardizedFileURL.path
+                if matchAllPeople {
+                    for c in active where !c.photoPaths.contains(path) { return false }
+                } else {
+                    if !active.contains(where: { $0.photoPaths.contains(path) }) { return false }
+                }
+            }
+        }
+        return true
     }
 
     func setPhotos(_ p: [Photo], roots: [URL]) {
@@ -181,6 +205,9 @@ final class Session: ObservableObject {
         onlyTagged = false
         minRating = 0
         labelFilter = nil
+        peopleClusters = []
+        faceScanStatus = nil
+        selectedPeople = []
         selection = []
         lockedVolume = false
         onCard = false

@@ -216,6 +216,18 @@ final class ImagePipeline {
         return generation
     }
 
+    /// True while screen/100% decodes or visible grid thumbnail bursts are actively running.
+    var isBusyBrowsing: Bool {
+        cond.lock()
+        let screenBusy = !wanted.isEmpty || !inFlight.isEmpty || !fullWanted.isEmpty || !fullInFlight.isEmpty
+        cond.unlock()
+        if screenBusy { return true }
+        thumbLock.lock()
+        let thumbBusy = thumbPending.count > 4
+        thumbLock.unlock()
+        return thumbBusy
+    }
+
     func reset() {
         cond.lock()
         generation += 1

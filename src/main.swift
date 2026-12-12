@@ -8,6 +8,7 @@ let launchArgs = CommandLine.arguments
 if let i = launchArgs.firstIndex(of: "--selftest") { exit(SelfTest.run(Array(launchArgs[(i + 1)...]))) }
 if let i = launchArgs.firstIndex(of: "--bench") { exit(Bench.run(Array(launchArgs[(i + 1)...]))) }
 if let i = launchArgs.firstIndex(of: "--bench-ingest") { exit(Bench.ingest(Array(launchArgs[(i + 1)...]))) }
+if let i = launchArgs.firstIndex(of: "--test-faces") { exit(FaceCoordinator.cliTest(Array(launchArgs[(i + 1)...]))) }
 
 extension Controller {
     @objc func menuOpen(_ sender: Any?) { chooseFolder() }
@@ -81,6 +82,7 @@ enum Menus {
             view.addItem(i)
         }
         view.addItem(item("Show All (Clear Filters)", #selector(Controller.menuClearFilters(_:)), "0", c, [.command, .option]))
+        view.addItem(item("Rescan Faces", #selector(Controller.menuRescanFaces(_:)), "", c))
         view.addItem(item("Next Photo After Tagging (or Caps Lock)", #selector(Controller.menuAutoAdvance(_:)), "", c))
         view.addItem(.separator())
         view.addItem(item("Camera Info (I)", #selector(Controller.menuToggleInfo(_:)), "", c))
