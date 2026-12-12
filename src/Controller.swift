@@ -96,6 +96,7 @@ final class Controller: NSObject, NSWindowDelegate {
         writer.labelNames = { [weak self] in self?.pad.v.labelNames ?? [] }
         writer.onError = { [weak self] msg in self?.session.message = msg }
         faces.isBrowsingBusy = { [weak self] in self?.pipeline.isBusyBrowsing ?? false }
+        faces.onStatus = { [weak self] status in self?.session.faceScanStatus = status }
         faces.onUpdate = { [weak self] clusters, status in
             guard let self = self else { return }
             self.session.peopleClusters = clusters

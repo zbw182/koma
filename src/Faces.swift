@@ -89,11 +89,50 @@ private enum Vec {
         return s
     }
 
+    static func floatToHalf(_ f: Float) -> UInt16 {
+        #if arch(arm64)
+        return Float16(f).bitPattern
+        #else
+        let bits = f.bitPattern
+        let sign = UInt16((bits >> 16) & 0x8000)
+        let exp = Int((bits >> 23) & 0xFF) - 127 + 15
+        let mant = bits & 0x007FFFFF
+        if exp <= 0 {
+            if exp < -10 { return sign }
+            let m = (mant | 0x00800000) >> (1 - exp)
+            return sign | UInt16((m + 0x00001000) >> 13)
+        } else if exp >= 31 {
+            return sign | 0x7C00
+        }
+        return sign | UInt16(exp << 10) | UInt16((mant + 0x00001000) >> 13)
+        #endif
+    }
+
+    static func halfToFloat(_ h: UInt16) -> Float {
+        #if arch(arm64)
+        return Float(Float16(bitPattern: h))
+        #else
+        let sign = UInt32(h & 0x8000) << 16
+        let exp = Int((h >> 10) & 0x1F)
+        let mant = UInt32(h & 0x03FF)
+        if exp == 0 {
+            if mant == 0 { return Float(bitPattern: sign) }
+            var m = mant
+            var e = -14
+            while (m & 0x0400) == 0 { m <<= 1; e -= 1 }
+            return Float(bitPattern: sign | UInt32(e + 127) << 23 | ((m & 0x03FF) << 13))
+        } else if exp == 31 {
+            return Float(bitPattern: sign | 0x7F800000 | (mant << 13))
+        }
+        return Float(bitPattern: sign | UInt32(exp - 15 + 127) << 23 | (mant << 13))
+        #endif
+    }
+
     static func packF16(_ v: [Float]) -> Data {
         var out = Data(count: v.count * 2)
         out.withUnsafeMutableBytes { raw in
-            let dst = raw.bindMemory(to: Float16.self)
-            for i in 0..<v.count { dst[i] = Float16(v[i]) }
+            let dst = raw.bindMemory(to: UInt16.self)
+            for i in 0..<v.count { dst[i] = floatToHalf(v[i]) }
         }
         return out
     }
@@ -102,8 +141,8 @@ private enum Vec {
         let n = d.count / 2
         var out = [Float](repeating: 0, count: n)
         d.withUnsafeBytes { raw in
-            let src = raw.bindMemory(to: Float16.self)
-            for i in 0..<n { out[i] = Float(src[i]) }
+            let src = raw.bindMemory(to: UInt16.self)
+            for i in 0..<n { out[i] = halfToFloat(src[i]) }
         }
         return normalize(out)
     }
@@ -324,8 +363,8 @@ final class FaceEngine {
         var vec = [Float](repeating: 0, count: count)
         switch arr.dataType {
         case .float16:
-            let ptr = arr.dataPointer.bindMemory(to: Float16.self, capacity: count)
-            for i in 0..<count { vec[i] = Float(ptr[i]) }
+            let ptr = arr.dataPointer.bindMemory(to: UInt16.self, capacity: count)
+            for i in 0..<count { vec[i] = Vec.halfToFloat(ptr[i]) }
         case .float32:
             let ptr = arr.dataPointer.bindMemory(to: Float.self, capacity: count)
             for i in 0..<count { vec[i] = ptr[i] }
@@ -560,8 +599,9 @@ final class FaceCoordinator {
     private let workerCount = 2
     /// Delay uncached background scanning slightly so initial grid thumbnails load uncontested.
     private let startDelaySeconds: TimeInterval = 1.2
-    /// Throttle incremental UI updates during a scan to avoid constant clustering & SwiftUI redraws.
-    private let uiUpdateIntervalMs: Double = 2000
+    /// Throttle incremental UI clustering during a scan while updating progress text smoothly.
+    private let clusterUpdateIntervalMs: Double = 3500
+    private let statusUpdateIntervalMs: Double = 400
 
     private let lock = NSLock()
     private var scanToken = 0
@@ -579,6 +619,7 @@ final class FaceCoordinator {
 
     var isBrowsingBusy: (() -> Bool)?
     var onUpdate: (([PersonCluster], String?) -> Void)?
+    var onStatus: ((String?) -> Void)?
 
     init() {
         savedPeople = FaceStore.loadSavedPeople()
@@ -676,6 +717,7 @@ final class FaceCoordinator {
             var nextIdx = 0
             var completed = alreadyDone
             var lastUIUpdate = nowMs()
+            var lastClusterUpdate = nowMs()
             let workers = min(self.workerCount, pending.count)
             let group = DispatchGroup()
 
@@ -713,25 +755,38 @@ final class FaceCoordinator {
                         }
                         self.lock.unlock()
 
-                        var shouldPublish = false
+                        var shouldRecluster = false
+                        var shouldUpdateStatus = false
                         var doneCount = 0
                         idxLock.lock()
                         completed += 1
                         doneCount = completed
                         let now = nowMs()
-                        if now - lastUIUpdate >= self.uiUpdateIntervalMs && doneCount < total {
-                            lastUIUpdate = now
-                            shouldPublish = true
+                        if doneCount < total {
+                            if now - lastClusterUpdate >= self.clusterUpdateIntervalMs {
+                                lastClusterUpdate = now
+                                lastUIUpdate = now
+                                shouldRecluster = true
+                            } else if now - lastUIUpdate >= self.statusUpdateIntervalMs {
+                                lastUIUpdate = now
+                                shouldUpdateStatus = true
+                            }
                         }
                         idxLock.unlock()
 
-                        if shouldPublish {
+                        if shouldRecluster {
                             let (clusters, _) = self.computeClustersSnapshot(token: token)
                             guard self.isCurrent(token) else { return }
                             let st = "Scanning faces \(doneCount) / \(total)…"
                             DispatchQueue.main.async {
                                 guard self.isCurrent(token) else { return }
                                 self.onUpdate?(clusters, st)
+                            }
+                        } else if shouldUpdateStatus {
+                            let st = "Scanning faces \(doneCount) / \(total)…"
+                            DispatchQueue.main.async {
+                                guard self.isCurrent(token) else { return }
+                                self.onStatus?(st)
                             }
                         }
                     }
@@ -958,7 +1013,7 @@ final class FaceCoordinator {
 
         var rawUnnamed: [(id: String, samples: [FaceSample])] = unnamedGroups.compactMap { group in
             guard !group.isEmpty else { return nil }
-            let anchor = group.map(\.photoPath).min() ?? ""
+            let anchor = group.map(\.key).min() ?? ""
             let cid = "cluster:" + SHA256.hash(data: Data(anchor.utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
             return (cid, group)
         }

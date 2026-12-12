@@ -219,7 +219,9 @@ final class ImagePipeline {
     /// True while screen/100% decodes or visible grid thumbnail bursts are actively running.
     var isBusyBrowsing: Bool {
         cond.lock()
-        let screenBusy = !wanted.isEmpty || !inFlight.isEmpty || !fullWanted.isEmpty || !fullInFlight.isEmpty
+        let screenBusy = !inFlight.isEmpty || !fullInFlight.isEmpty
+            || wanted.contains { screenCache[$0.id] == nil && !failed.contains($0.id) }
+            || fullWanted.contains { fullCache[$0.ref.id] == nil && !fullFailed.contains($0.ref.id) }
         cond.unlock()
         if screenBusy { return true }
         thumbLock.lock()
