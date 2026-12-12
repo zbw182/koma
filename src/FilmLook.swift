@@ -7,6 +7,9 @@ import CoreGraphics
 enum FilmPreset: String, CaseIterable, Identifiable {
     case none = "none"
     case cinema90s = "cinema90s"
+    case kowloonRed = "kowloonRed"
+    case tokyoTunnel = "tokyoTunnel"
+    case eternaJade = "eternaJade"
     case portra = "portra"
     case sumiBW = "sumiBW"
     case custom = "custom"
@@ -17,6 +20,9 @@ enum FilmPreset: String, CaseIterable, Identifiable {
         switch self {
         case .none: return "Off"
         case .cinema90s: return "90s Cinema"
+        case .kowloonRed: return "Kowloon Red"
+        case .tokyoTunnel: return "Tokyo Night"
+        case .eternaJade: return "Eterna Jade"
         case .portra: return "Portra"
         case .sumiBW: return "Sumi B&W"
         case .custom: return "Custom .cube"
@@ -131,7 +137,7 @@ enum FilmLook {
         switch settings.preset {
         case .none: return nil
         case .custom: return loadCube(path: settings.customCubePath)
-        case .cinema90s, .portra, .sumiBW:
+        case .cinema90s, .kowloonRed, .tokyoTunnel, .eternaJade, .portra, .sumiBW:
             lock.lock()
             if let c = builtinCache[settings.preset] { lock.unlock(); return c }
             lock.unlock()
@@ -201,10 +207,13 @@ enum FilmLook {
                     let rIn = Float(ri) / Float(dim - 1)
                     let (r, g, b): (Float, Float, Float)
                     switch preset {
-                    case .cinema90s: (r, g, b) = evalCinema90s(rIn, gIn, bIn)
-                    case .portra:    (r, g, b) = evalPortra(rIn, gIn, bIn)
-                    case .sumiBW:    (r, g, b) = evalSumiBW(rIn, gIn, bIn)
-                    default:         (r, g, b) = (rIn, gIn, bIn)
+                    case .cinema90s:   (r, g, b) = evalCinema90s(rIn, gIn, bIn)
+                    case .kowloonRed:  (r, g, b) = evalKowloonRed(rIn, gIn, bIn)
+                    case .tokyoTunnel: (r, g, b) = evalTokyoTunnel(rIn, gIn, bIn)
+                    case .eternaJade:  (r, g, b) = evalEternaJade(rIn, gIn, bIn)
+                    case .portra:      (r, g, b) = evalPortra(rIn, gIn, bIn)
+                    case .sumiBW:      (r, g, b) = evalSumiBW(rIn, gIn, bIn)
+                    default:           (r, g, b) = (rIn, gIn, bIn)
                     }
                     floats[idx] = clamp01(r)
                     floats[idx + 1] = clamp01(g)
@@ -218,82 +227,183 @@ enum FilmLook {
         return CubeLUT(dimension: dim, data: data)
     }
 
-    /// 90s East Asian cinema look (Fuji Superia / Vision3 500T on 2383 print stock):
-    /// Matte lifted black floor (~0.032), creamy warm-ivory rolled highlights (~0.91),
-    /// subtle jade-teal neutral shadows, terracotta reds, slate blues and olive-peach skin.
-    private static func evalCinema90s(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
-        // 1. Film S-curve with gentle midtone density, lifted matte toe & creamy shoulder roll-off
-        func filmCurve(_ x: Float) -> Float {
-            // Subtle midtone S-curve
-            let s = x + 0.045 * sin(2 * Float.pi * x - Float.pi) * (1 - 0.35 * x)
-            // Soft highlight compression above 0.68
-            let hi = s > 0.68 ? 0.68 + (s - 0.68) * (0.72 - 0.14 * (s - 0.68)) : s
-            // Matte black lift ~0.032, ceiling ~0.92
-            return 0.032 + clamp01(hi) * 0.895
+    /// Smooth skin-tone protection mask (0..1): covers natural rosy-peach through warm golden skin (~8°..44°)
+    /// across face shadows, midtones, and lit highlights so film shadow casts & highlight yellowing never muddy faces.
+    private static func skinMask(h: Float, s: Float, y: Float) -> Float {
+        let hw = hueWeight(h, center: 23, width: 25)
+        let sw = smoothstep(0.08, 0.24, s) * (1.0 - 0.25 * smoothstep(0.74, 0.96, s))
+        let yw = smoothstep(0.10, 0.28, y) * (1.0 - 0.20 * smoothstep(0.88, 0.99, y))
+        return clamp01(hw * sw * yw)
+    }
+
+    /// Luminance-preserving film tone curve helper with matte toe lift & creamy shoulder roll-off.
+    private static func applyToneCurve(_ r0: Float, _ g0: Float, _ b0: Float,
+                                       floor: Float, ceiling: Float, contrast: Float,
+                                       knee: Float, shoulderSlope: Float, lumaBlend: Float) -> (Float, Float, Float) {
+        func curve(_ x: Float) -> Float {
+            let s = x + contrast * sin(2 * Float.pi * x - Float.pi) * (1 - 0.30 * x)
+            let hi = s > knee ? knee + (s - knee) * (shoulderSlope - 0.10 * (s - knee)) : s
+            return floor + clamp01(hi) * (ceiling - floor)
         }
-
-        // Preserve chromaticity ratio while applying luminance film curve
         let y0 = 0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0
-        let y1 = filmCurve(y0)
+        let y1 = curve(y0)
         let ratio = y0 > 1e-4 ? (y1 / y0) : 1.0
-        // Blend luminance-preserving curve with per-channel curve for authentic film dye roll-off
-        var r = 0.55 * (r0 * ratio) + 0.45 * filmCurve(r0)
-        var g = 0.55 * (g0 * ratio) + 0.45 * filmCurve(g0)
-        var b = 0.55 * (b0 * ratio) + 0.45 * filmCurve(b0)
+        let inv = 1.0 - lumaBlend
+        return (
+            lumaBlend * (r0 * ratio) + inv * curve(r0),
+            lumaBlend * (g0 * ratio) + inv * curve(g0),
+            lumaBlend * (b0 * ratio) + inv * curve(b0)
+        )
+    }
 
-        // 2. Targeted hue / saturation calibration (terracotta reds, jade greens, slate blues, creamy skin)
+    /// 1. 90s Cinema (curtain portrait look — Kodak 2383 / Fuji Superia):
+    /// Cool teal-sage neutral shadows and warm cream highlights while keeping skin tones clean, luminous golden-peach.
+    private static func evalCinema90s(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
+        var (r, g, b) = applyToneCurve(r0, g0, b0, floor: 0.028, ceiling: 0.942,
+                                       contrast: 0.044, knee: 0.72, shoulderSlope: 0.80, lumaBlend: 0.74)
         var (h, s, v) = rgbToHsv(clamp01(r), clamp01(g), clamp01(b))
-        let wRed = hueWeight(h, center: 2, width: 32)
-        let wSkin = hueWeight(h, center: 28, width: 26)
-        let wGreen = hueWeight(h, center: 125, width: 50)
+        let yPre = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        let skin = skinMask(h: h, s: s, y: yPre)
+        let wRed = hueWeight(h, center: 0, width: 22) * (1.0 - skin * 0.85)
+        let wGreen = hueWeight(h, center: 125, width: 48)
         let wBlue = hueWeight(h, center: 222, width: 45)
 
-        // Global restrained film saturation + extra compression on extreme digital chroma
-        let satScale: Float = 0.84 - 0.14 * wRed - 0.22 * wBlue - 0.16 * wGreen - 0.08 * wSkin
+        // Keep skin chroma healthy and slightly rosy-peach (never yellow-olive); restrain digital greens/blues
+        let satScale: Float = (0.90 - 0.05 * wRed - 0.18 * wBlue - 0.14 * wGreen) * (1.0 - skin) + 0.98 * skin
         s = clamp01(s * satScale)
-        // Subtle hue shifts: crimson -> warm brick/terracotta, harsh blue -> muted slate-teal, green -> deep jade
-        h += 5.5 * wRed + 2.0 * wSkin - 8.0 * wBlue + 7.0 * wGreen
-        // Deepen dense film reds & blues slightly for print density
-        v = clamp01(v * (1.0 - 0.05 * wRed * s - 0.06 * wBlue * s))
+        h += 2.0 * wRed - 1.2 * skin - 7.0 * wBlue + 6.0 * wGreen
+        v = clamp01(v * (1.0 + 0.036 * skin - 0.04 * wBlue * s))
         (r, g, b) = hsvToRgb(h, s, v)
 
-        // 3. Signature split-toning calibrated to the reference stills:
-        //    - Cool jade-emerald neutral shadows
-        //    - Warm tungsten cream / pale ochre highlights (blue pulled down ~13% in brights)
         let y = 0.2126 * r + 0.7152 * g + 0.0722 * b
-        let shW = pow(clamp01(1 - y / 0.52), 2.1)
-        let hiW = smoothstep(0.28, 0.94, y)
+        let shW = pow(clamp01(1 - y / 0.46), 2.3) * (1.0 - 0.94 * skin)
+        let hiW = smoothstep(0.42, 0.96, y)
+        let neutral = 1.0 - 0.62 * smoothstep(0.20, 0.68, s)
 
-        // Jade shadow cast (strongest on low-saturation neutral shadows so warm reds don't turn muddy)
-        let neutral = 1.0 - 0.55 * smoothstep(0.25, 0.75, s)
-        r += -0.022 * shW * neutral + 0.022 * hiW
-        g +=  0.015 * shW * neutral + 0.011 * hiW
-        b +=  0.014 * shW * neutral - 0.088 * hiW
-
+        // Cool teal-jade neutral shadows + warm ivory highlights; skin strongly shielded from green & yellow casts
+        let hiBScale: Float = 1.0 - 0.68 * skin
+        r += -0.020 * shW * neutral + 0.015 * hiW
+        g +=  0.014 * shW * neutral + 0.008 * hiW
+        b +=  0.016 * shW * neutral - 0.052 * hiW * hiBScale
         return (r, g, b)
     }
 
-    /// Kodak Portra 400 style: airy lifted shadows, warm creamy skin, soft neutral-warm highlights.
-    private static func evalPortra(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
-        func curve(_ x: Float) -> Float {
-            let s = x + 0.025 * sin(2 * Float.pi * x - Float.pi)
-            let hi = s > 0.72 ? 0.72 + (s - 0.72) * 0.84 : s
-            return 0.022 + clamp01(hi) * 0.945
-        }
-        var r = curve(r0), g = curve(g0), b = curve(b0)
+    /// 2. Kowloon Red (red sign & forest scarf portrait — warm Vision3 500T / Kodak Gold print):
+    /// Clean warm porcelain-peach skin & rosy lips, rich cinematic terracotta reds, deep forest greens, warm matte blacks.
+    private static func evalKowloonRed(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
+        var (r, g, b) = applyToneCurve(r0, g0, b0, floor: 0.030, ceiling: 0.945,
+                                       contrast: 0.044, knee: 0.72, shoulderSlope: 0.80, lumaBlend: 0.75)
         var (h, s, v) = rgbToHsv(clamp01(r), clamp01(g), clamp01(b))
+        let yPre = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        let skin = skinMask(h: h, s: s, y: yPre)
+        let wRed = hueWeight(h, center: 2, width: 24) * (1.0 - skin * 0.75)
+        let wYellow = hueWeight(h, center: 48, width: 26)
+        let wGreen = hueWeight(h, center: 130, width: 45)
+        let wBlue = hueWeight(h, center: 220, width: 45)
+
+        // Preserve luminous porcelain-peach skin and rich brick-crimson reds; deepen forest greens
+        let satScale: Float = (0.93 + 0.03 * wRed - 0.16 * wGreen - 0.22 * wBlue + 0.04 * wYellow) * (1.0 - skin) + 0.98 * skin
+        s = clamp01(s * satScale)
+        h += 3.5 * wRed - 1.8 * skin + 8.0 * wGreen - 5.0 * wBlue
+        v = clamp01(v * (1.0 + 0.038 * skin - 0.08 * wGreen * s))
+        (r, g, b) = hsvToRgb(h, s, v)
+
+        let y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        let shW = pow(clamp01(1 - y / 0.42), 2.3) * (1.0 - 0.90 * skin)
+        let hiW = smoothstep(0.44, 0.96, y)
+        let hiBScale: Float = 1.0 - 0.72 * skin
+
+        // Warm matte espresso/charcoal shadows (zero green cast on faces) + clean warm-cream highlights
+        r +=  0.010 * shW + 0.014 * hiW
+        g +=  0.004 * shW + 0.008 * hiW
+        b += -0.002 * shW - 0.046 * hiW * hiBScale
+        return (r, g, b)
+    }
+
+    /// 3. Tokyo Night (tunnel crane-yukata portrait — Fuji Superia 400 / Natura 1600):
+    /// Bright clean ivory-peach skin and crisp natural red lips popping against cool slate-graphite shadows.
+    private static func evalTokyoTunnel(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
+        var (r, g, b) = applyToneCurve(r0, g0, b0, floor: 0.028, ceiling: 0.948,
+                                       contrast: 0.048, knee: 0.72, shoulderSlope: 0.80, lumaBlend: 0.76)
+        var (h, s, v) = rgbToHsv(clamp01(r), clamp01(g), clamp01(b))
+        let yPre = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        let skin = skinMask(h: h, s: s, y: yPre)
+        let wRed = hueWeight(h, center: 0, width: 22)
+        let wBlue = hueWeight(h, center: 225, width: 45)
+        let wGreen = hueWeight(h, center: 120, width: 45)
+
+        // Bright, clean neutral-warm skin + crisp lip reds + muted cool concrete & slate-indigo blues
+        let satScale: Float = (0.87 + 0.08 * wRed - 0.16 * wBlue - 0.20 * wGreen) * (1.0 - skin) + 0.97 * skin
+        s = clamp01(s * satScale)
+        h += -1.5 * skin - 4.0 * wBlue + 4.0 * wGreen
+        v = clamp01(v * (1.0 + 0.042 * skin - 0.05 * wBlue * s))
+        (r, g, b) = hsvToRgb(h, s, v)
+
+        let y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        let shW = pow(clamp01(1 - y / 0.44), 2.3) * (1.0 - 0.94 * skin)
+        let hiW = smoothstep(0.45, 0.96, y)
+        let neutral = 1.0 - 0.58 * smoothstep(0.20, 0.68, s)
+        let hiBScale: Float = 1.0 - 0.68 * skin
+
+        // Subtle cool graphite-slate shadows + clean warm-ivory highlights (super clean skin!)
+        r += -0.008 * shW * neutral + 0.012 * hiW
+        g +=  0.002 * shW * neutral + 0.008 * hiW
+        b +=  0.016 * shW * neutral - 0.038 * hiW * hiBScale
+        return (r, g, b)
+    }
+
+    /// 4. Eterna Jade (green corridor portrait — Wong Kar-wai / Fuji Eterna 500T pushed on 2383):
+    /// Rich mossy jade-emerald ambient shadows and golden-ivory highlights with strict skin-tone protection.
+    private static func evalEternaJade(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
+        var (r, g, b) = applyToneCurve(r0, g0, b0, floor: 0.026, ceiling: 0.935,
+                                       contrast: 0.048, knee: 0.70, shoulderSlope: 0.78, lumaBlend: 0.72)
+        var (h, s, v) = rgbToHsv(clamp01(r), clamp01(g), clamp01(b))
+        let yPre = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        let skin = skinMask(h: h, s: s, y: yPre)
+        let wRed = hueWeight(h, center: 2, width: 22) * (1.0 - skin * 0.85)
+        let wGreen = hueWeight(h, center: 125, width: 55)
+        let wBlue = hueWeight(h, center: 215, width: 48)
+
+        let satScale: Float = (0.86 - 0.02 * wRed - 0.12 * wBlue + 0.06 * wGreen) * (1.0 - skin) + 0.99 * skin
+        s = clamp01(s * satScale)
+        h += 1.5 * wRed - 1.5 * skin - 14.0 * wBlue + 10.0 * wGreen
+        v = clamp01(v * (1.0 + 0.036 * skin - 0.06 * wBlue * s))
+        (r, g, b) = hsvToRgb(h, s, v)
+
+        let y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        let shW = pow(clamp01(1 - y / 0.54), 2.0) * (1.0 - 0.95 * skin)
+        let hiW = smoothstep(0.38, 0.94, y)
+        let neutral = 1.0 - 0.58 * smoothstep(0.22, 0.70, s)
+        let hiBScale: Float = 1.0 - 0.72 * skin
+
+        // Pronounced Wong Kar-wai jade-emerald ambient shadows + golden tungsten highlights, faces stay warm & clean!
+        r += -0.032 * shW * neutral + 0.020 * hiW
+        g +=  0.026 * shW * neutral + 0.012 * hiW
+        b +=  0.018 * shW * neutral - 0.074 * hiW * hiBScale
+        return (r, g, b)
+    }
+
+    /// Kodak Portra 400 style: airy lifted shadows, luminous warm-peach skin, soft neutral-warm highlights.
+    private static func evalPortra(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
+        var (r, g, b) = applyToneCurve(r0, g0, b0, floor: 0.024, ceiling: 0.955,
+                                       contrast: 0.026, knee: 0.74, shoulderSlope: 0.84, lumaBlend: 0.76)
+        var (h, s, v) = rgbToHsv(clamp01(r), clamp01(g), clamp01(b))
+        let yPre = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        let skin = skinMask(h: h, s: s, y: yPre)
         let wGreen = hueWeight(h, center: 120, width: 45)
         let wBlue = hueWeight(h, center: 215, width: 45)
-        let wSkin = hueWeight(h, center: 26, width: 25)
-        s = clamp01(s * (0.90 - 0.14 * wGreen - 0.12 * wBlue + 0.04 * wSkin))
-        h += 4.0 * wGreen - 5.0 * wBlue + 1.5 * wSkin
+        let satScale: Float = (0.90 - 0.14 * wGreen - 0.12 * wBlue) * (1.0 - skin) + 0.98 * skin
+        s = clamp01(s * satScale)
+        h += 4.0 * wGreen - 5.0 * wBlue - 0.8 * skin
+        v = clamp01(v * (1.0 + 0.030 * skin))
         (r, g, b) = hsvToRgb(h, s, v)
         let y = 0.2126 * r + 0.7152 * g + 0.0722 * b
-        let hiW = smoothstep(0.35, 0.95, y)
-        let shW = pow(clamp01(1 - y / 0.45), 2.0)
-        r += 0.016 * hiW + 0.004 * shW
-        g += 0.009 * hiW + 0.006 * shW
-        b += -0.032 * hiW + 0.008 * shW
+        let hiW = smoothstep(0.40, 0.96, y)
+        let shW = pow(clamp01(1 - y / 0.44), 2.1) * (1.0 - 0.88 * skin)
+        let hiBScale: Float = 1.0 - 0.60 * skin
+        r += 0.014 * hiW + 0.004 * shW
+        g += 0.008 * hiW + 0.006 * shW
+        b += -0.028 * hiW * hiBScale + 0.008 * shW
         return (r, g, b)
     }
 

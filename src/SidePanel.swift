@@ -633,24 +633,17 @@ private struct FilmLookControls: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
                 Text("Film").font(.system(size: 11)).foregroundStyle(.secondary)
-                Chip(title: "Off", on: pad.filmPreset == FilmPreset.none.rawValue) {
-                    pad.filmPreset = FilmPreset.none.rawValue
-                    controller.filmSettingsChanged()
-                }
-                Chip(title: "90s Cinema", on: pad.filmPreset == FilmPreset.cinema90s.rawValue) {
-                    pad.filmPreset = FilmPreset.cinema90s.rawValue
-                    controller.filmSettingsChanged()
-                }
-                Chip(title: "Portra", on: pad.filmPreset == FilmPreset.portra.rawValue) {
-                    pad.filmPreset = FilmPreset.portra.rawValue
-                    controller.filmSettingsChanged()
-                }
+                presetChip(.none)
+                presetChip(.cinema90s)
+                presetChip(.kowloonRed)
             }
             HStack(spacing: 5) {
-                Chip(title: "Sumi B&W", on: pad.filmPreset == FilmPreset.sumiBW.rawValue) {
-                    pad.filmPreset = FilmPreset.sumiBW.rawValue
-                    controller.filmSettingsChanged()
-                }
+                presetChip(.tokyoTunnel)
+                presetChip(.eternaJade)
+                presetChip(.portra)
+            }
+            HStack(spacing: 5) {
+                presetChip(.sumiBW)
                 Chip(title: customName, on: pad.filmPreset == FilmPreset.custom.rawValue) {
                     if pad.filmCubePath.isEmpty || pad.filmPreset == FilmPreset.custom.rawValue {
                         controller.chooseCubeLUT()
@@ -680,6 +673,13 @@ private struct FilmLookControls: View {
         }
         .padding(.top, 2)
         .help("Applies a GPU 3D LUT + 35mm grain + soft bloom in the Loupe (L) and on Camera JPEG exports. Original RAWs are never touched.")
+    }
+
+    private func presetChip(_ preset: FilmPreset) -> some View {
+        Chip(title: preset.label, on: pad.filmPreset == preset.rawValue) {
+            pad.filmPreset = preset.rawValue
+            controller.filmSettingsChanged()
+        }
     }
 
     private func sliderRow(_ label: String, value: Binding<Double>) -> some View {
