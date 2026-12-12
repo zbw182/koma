@@ -640,6 +640,11 @@ private struct FilmLookControls: View {
             HStack(spacing: 5) {
                 presetChip(.tokyoTunnel)
                 presetChip(.eternaJade)
+                presetChip(.classicChrome)
+            }
+            HStack(spacing: 5) {
+                presetChip(.cinestill800T)
+                presetChip(.kodakGold)
                 presetChip(.portra)
             }
             HStack(spacing: 5) {

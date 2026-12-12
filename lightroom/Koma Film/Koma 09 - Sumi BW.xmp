@@ -1,0 +1,127 @@
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Adobe XMP Core 7.0-c000 1.000000, 0000/00/00-00:00:00        ">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
+   crs:PresetType="Normal"
+   crs:Cluster=""
+   crs:UUID="BB76D9A99BEE5645A1A86BEC1DF75155"
+   crs:SupportsAmount2="True"
+   crs:SupportsAmount="True"
+   crs:SupportsColor="False"
+   crs:SupportsMonochrome="True"
+   crs:SupportsHighDynamicRange="True"
+   crs:SupportsNormalDynamicRange="True"
+   crs:SupportsSceneReferred="True"
+   crs:SupportsOutputReferred="True"
+   crs:RequiresRGBTables="False"
+   crs:CameraModelRestriction=""
+   crs:Copyright="Koma (MIT)"
+   crs:ContactInfo="https://github.com/zbw182/koma"
+   crs:Version="16.4"
+   crs:ProcessVersion="15.4"
+   crs:ConvertToGrayscale="True"
+   crs:ParametricShadows="0"
+   crs:ParametricDarks="0"
+   crs:ParametricLights="0"
+   crs:ParametricHighlights="0"
+   crs:ParametricShadowSplit="25"
+   crs:ParametricMidtoneSplit="50"
+   crs:ParametricHighlightSplit="75"
+   crs:PostCropVignetteRoundness="0"
+   crs:PostCropVignetteStyle="1"
+   crs:PostCropVignetteHighlightContrast="0"
+   crs:CurveRefineSaturation="100"
+   crs:OverrideLookVignette="True"
+   crs:ToneCurveName2012="Custom"
+   crs:HasSettings="True"
+   crs:Contrast2012="+32"
+   crs:Highlights2012="-22"
+   crs:Shadows2012="+10"
+   crs:Whites2012="+14"
+   crs:Blacks2012="-18"
+   crs:Texture="+4"
+   crs:Clarity2012="+10"
+   crs:Dehaze="+4"
+   crs:GrayMixerRed="+26"
+   crs:GrayMixerOrange="+22"
+   crs:GrayMixerYellow="+8"
+   crs:GrayMixerGreen="-8"
+   crs:GrayMixerAqua="-14"
+   crs:GrayMixerBlue="-24"
+   crs:GrayMixerPurple="-12"
+   crs:GrayMixerMagenta="+4"
+   crs:SplitToningShadowHue="+38"
+   crs:SplitToningShadowSaturation="+8"
+   crs:SplitToningHighlightHue="+42"
+   crs:SplitToningHighlightSaturation="+10"
+   crs:SplitToningBalance="0"
+   crs:ColorGradeMidtoneHue="+38"
+   crs:ColorGradeMidtoneSat="+4"
+   crs:ColorGradeShadowLum="+2"
+   crs:ColorGradeMidtoneLum="+2"
+   crs:ColorGradeHighlightLum="-2"
+   crs:ColorGradeBlending="+60"
+   crs:ColorGradeGlobalHue="0"
+   crs:ColorGradeGlobalSat="0"
+   crs:ColorGradeGlobalLum="0"
+   crs:GrainAmount="+28"
+   crs:GrainSize="+28"
+   crs:GrainFrequency="+50"
+   crs:PostCropVignetteAmount="-12"
+   crs:PostCropVignetteMidpoint="+40"
+   crs:PostCropVignetteFeather="+75">
+   <crs:Name>
+    <rdf:Alt>
+     <rdf:li xml:lang="x-default">Koma 09 - Sumi B&amp;W</rdf:li>
+    </rdf:Alt>
+   </crs:Name>
+   <crs:ShortName>
+    <rdf:Alt>
+     <rdf:li xml:lang="x-default">Sumi B&amp;W</rdf:li>
+    </rdf:Alt>
+   </crs:ShortName>
+   <crs:SortName>
+    <rdf:Alt>
+     <rdf:li xml:lang="x-default">Koma 09</rdf:li>
+    </rdf:Alt>
+   </crs:SortName>
+   <crs:Group>
+    <rdf:Alt>
+     <rdf:li xml:lang="x-default">Koma Film</rdf:li>
+    </rdf:Alt>
+   </crs:Group>
+   <crs:Description>
+    <rdf:Alt>
+     <rdf:li xml:lang="x-default">Tri-X 400 / Acros monochrome: red-filtered luminous skin, punchy deep blacks, rich silver-gelatin contrast and subtle selenium tone.</rdf:li>
+    </rdf:Alt>
+   </crs:Description>
+   <crs:ToneCurvePV2012>
+    <rdf:Seq>
+     <rdf:li>0, 12</rdf:li>
+     <rdf:li>48, 36</rdf:li>
+     <rdf:li>128, 132</rdf:li>
+     <rdf:li>204, 216</rdf:li>
+     <rdf:li>255, 246</rdf:li>
+    </rdf:Seq>
+   </crs:ToneCurvePV2012>
+   <crs:ToneCurvePV2012Red>
+    <rdf:Seq>
+     <rdf:li>0, 0</rdf:li>
+     <rdf:li>255, 255</rdf:li>
+    </rdf:Seq>
+   </crs:ToneCurvePV2012Red>
+   <crs:ToneCurvePV2012Green>
+    <rdf:Seq>
+     <rdf:li>0, 0</rdf:li>
+     <rdf:li>255, 255</rdf:li>
+    </rdf:Seq>
+   </crs:ToneCurvePV2012Green>
+   <crs:ToneCurvePV2012Blue>
+    <rdf:Seq>
+     <rdf:li>0, 0</rdf:li>
+     <rdf:li>255, 255</rdf:li>
+    </rdf:Seq>
+   </crs:ToneCurvePV2012Blue>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>

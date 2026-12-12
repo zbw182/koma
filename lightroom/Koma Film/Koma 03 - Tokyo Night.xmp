@@ -1,0 +1,161 @@
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Adobe XMP Core 7.0-c000 1.000000, 0000/00/00-00:00:00        ">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
+   crs:PresetType="Normal"
+   crs:Cluster=""
+   crs:UUID="BB924026A42F5C07A5E367C91224A740"
+   crs:SupportsAmount2="True"
+   crs:SupportsAmount="True"
+   crs:SupportsColor="True"
+   crs:SupportsMonochrome="True"
+   crs:SupportsHighDynamicRange="True"
+   crs:SupportsNormalDynamicRange="True"
+   crs:SupportsSceneReferred="True"
+   crs:SupportsOutputReferred="True"
+   crs:RequiresRGBTables="False"
+   crs:CameraModelRestriction=""
+   crs:Copyright="Koma (MIT)"
+   crs:ContactInfo="https://github.com/zbw182/koma"
+   crs:Version="16.4"
+   crs:ProcessVersion="15.4"
+   crs:ConvertToGrayscale="False"
+   crs:ParametricShadows="0"
+   crs:ParametricDarks="0"
+   crs:ParametricLights="0"
+   crs:ParametricHighlights="0"
+   crs:ParametricShadowSplit="25"
+   crs:ParametricMidtoneSplit="50"
+   crs:ParametricHighlightSplit="75"
+   crs:PostCropVignetteRoundness="0"
+   crs:PostCropVignetteStyle="1"
+   crs:PostCropVignetteHighlightContrast="0"
+   crs:CurveRefineSaturation="100"
+   crs:OverrideLookVignette="True"
+   crs:ToneCurveName2012="Custom"
+   crs:HasSettings="True"
+   crs:Contrast2012="+22"
+   crs:Highlights2012="-22"
+   crs:Shadows2012="+10"
+   crs:Whites2012="-4"
+   crs:Blacks2012="-12"
+   crs:Texture="-6"
+   crs:Clarity2012="-4"
+   crs:Dehaze="-3"
+   crs:Vibrance="+6"
+   crs:Saturation="-10"
+   crs:HueAdjustmentRed="-2"
+   crs:HueAdjustmentOrange="-4"
+   crs:HueAdjustmentYellow="-6"
+   crs:HueAdjustmentGreen="+14"
+   crs:HueAdjustmentAqua="-6"
+   crs:HueAdjustmentBlue="-10"
+   crs:HueAdjustmentPurple="-6"
+   crs:HueAdjustmentMagenta="0"
+   crs:SaturationAdjustmentRed="+18"
+   crs:SaturationAdjustmentOrange="+2"
+   crs:SaturationAdjustmentYellow="-12"
+   crs:SaturationAdjustmentGreen="-28"
+   crs:SaturationAdjustmentAqua="-14"
+   crs:SaturationAdjustmentBlue="-14"
+   crs:SaturationAdjustmentPurple="-12"
+   crs:SaturationAdjustmentMagenta="-6"
+   crs:LuminanceAdjustmentRed="+2"
+   crs:LuminanceAdjustmentOrange="+14"
+   crs:LuminanceAdjustmentYellow="+6"
+   crs:LuminanceAdjustmentGreen="-10"
+   crs:LuminanceAdjustmentAqua="-6"
+   crs:LuminanceAdjustmentBlue="-14"
+   crs:LuminanceAdjustmentPurple="-8"
+   crs:LuminanceAdjustmentMagenta="-4"
+   crs:SplitToningShadowHue="+224"
+   crs:SplitToningShadowSaturation="+24"
+   crs:SplitToningHighlightHue="+40"
+   crs:SplitToningHighlightSaturation="+10"
+   crs:SplitToningBalance="-18"
+   crs:ColorGradeMidtoneHue="+24"
+   crs:ColorGradeMidtoneSat="+4"
+   crs:ColorGradeShadowLum="+2"
+   crs:ColorGradeMidtoneLum="+6"
+   crs:ColorGradeHighlightLum="0"
+   crs:ColorGradeBlending="+58"
+   crs:ColorGradeGlobalHue="0"
+   crs:ColorGradeGlobalSat="0"
+   crs:ColorGradeGlobalLum="0"
+   crs:ShadowTint="-4"
+   crs:RedHue="+4"
+   crs:RedSaturation="+8"
+   crs:GreenHue="+8"
+   crs:GreenSaturation="-10"
+   crs:BlueHue="-10"
+   crs:BlueSaturation="-6"
+   crs:GrainAmount="+20"
+   crs:GrainSize="+24"
+   crs:GrainFrequency="+54"
+   crs:PostCropVignetteAmount="-8"
+   crs:PostCropVignetteMidpoint="+45"
+   crs:PostCropVignetteFeather="+70">
+   <crs:Name>
+    <rdf:Alt>
+     <rdf:li xml:lang="x-default">Koma 03 - Tokyo Night</rdf:li>
+    </rdf:Alt>
+   </crs:Name>
+   <crs:ShortName>
+    <rdf:Alt>
+     <rdf:li xml:lang="x-default">Tokyo Night</rdf:li>
+    </rdf:Alt>
+   </crs:ShortName>
+   <crs:SortName>
+    <rdf:Alt>
+     <rdf:li xml:lang="x-default">Koma 03</rdf:li>
+    </rdf:Alt>
+   </crs:SortName>
+   <crs:Group>
+    <rdf:Alt>
+     <rdf:li xml:lang="x-default">Koma Film</rdf:li>
+    </rdf:Alt>
+   </crs:Group>
+   <crs:Description>
+    <rdf:Alt>
+     <rdf:li xml:lang="x-default">Fuji Natura 1600 / Superia 400: crisp cool indigo-slate shadows, luminous ivory-peach skin, vivid natural ruby reds.</rdf:li>
+    </rdf:Alt>
+   </crs:Description>
+   <crs:ToneCurvePV2012>
+    <rdf:Seq>
+     <rdf:li>0, 12</rdf:li>
+     <rdf:li>48, 40</rdf:li>
+     <rdf:li>128, 132</rdf:li>
+     <rdf:li>204, 212</rdf:li>
+     <rdf:li>255, 245</rdf:li>
+    </rdf:Seq>
+   </crs:ToneCurvePV2012>
+   <crs:ToneCurvePV2012Red>
+    <rdf:Seq>
+     <rdf:li>0, 0</rdf:li>
+     <rdf:li>54, 48</rdf:li>
+     <rdf:li>132, 134</rdf:li>
+     <rdf:li>210, 214</rdf:li>
+     <rdf:li>255, 255</rdf:li>
+    </rdf:Seq>
+   </crs:ToneCurvePV2012Red>
+   <crs:ToneCurvePV2012Green>
+    <rdf:Seq>
+     <rdf:li>0, 2</rdf:li>
+     <rdf:li>56, 56</rdf:li>
+     <rdf:li>130, 130</rdf:li>
+     <rdf:li>210, 211</rdf:li>
+     <rdf:li>255, 253</rdf:li>
+    </rdf:Seq>
+   </crs:ToneCurvePV2012Green>
+   <crs:ToneCurvePV2012Blue>
+    <rdf:Seq>
+     <rdf:li>0, 14</rdf:li>
+     <rdf:li>56, 66</rdf:li>
+     <rdf:li>132, 130</rdf:li>
+     <rdf:li>210, 206</rdf:li>
+     <rdf:li>255, 246</rdf:li>
+    </rdf:Seq>
+   </crs:ToneCurvePV2012Blue>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>
