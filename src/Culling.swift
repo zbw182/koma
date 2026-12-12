@@ -1,5 +1,6 @@
 // Culling aids (camera info, focus peaking, clipping), the simple side panel and a reversible Move to Trash.
 import AppKit
+import UniformTypeIdentifiers
 
 extension Controller: NSMenuItemValidation {
     // MARK: camera info (I), focus peaking (F), clipping (J)
@@ -49,11 +50,58 @@ extension Controller: NSMenuItemValidation {
     @objc func menuToggleFocusPeaking(_ sender: Any?) { toggleFocusPeaking() }
     @objc func menuToggleClipping(_ sender: Any?) { toggleClipping() }
     @objc func menuToggleDarkLoupe(_ sender: Any?) { toggleDarkLoupe() }
+    @objc func menuToggleFilmLook(_ sender: Any?) { toggleFilmLook() }
 
     func toggleDarkLoupe() {
         pad.darkLoupe.toggle()
         main.loupe.applyTheme()
         main.compare.applyTheme()
+    }
+
+    /// L: toggle Film Look preview on/off (switches between Off and the last active look, defaulting to 90s Cinema).
+    func toggleFilmLook() {
+        if pad.filmPreset == FilmPreset.none.rawValue {
+            let next = pad.filmLastPreset
+            if next == FilmPreset.custom.rawValue && pad.filmCubePath.isEmpty {
+                pad.filmPreset = FilmPreset.cinema90s.rawValue
+            } else {
+                pad.filmPreset = next
+            }
+        } else {
+            pad.filmPreset = FilmPreset.none.rawValue
+        }
+        filmSettingsChanged()
+        if session.mode != .loupe {
+            let s = pad.filmSettings
+            session.message = s.isActive
+                ? "Film look on (\(s.preset.label)): open a photo (↩) to preview, or export as Camera JPEG."
+                : "Film look off."
+        }
+    }
+
+    func filmSettingsChanged() {
+        main.loupe.refreshFilm()
+        main.loupe.updateInfo()
+    }
+
+    func chooseCubeLUT() {
+        let p = NSOpenPanel()
+        p.canChooseFiles = true
+        p.canChooseDirectories = false
+        p.allowedContentTypes = [UTType(filenameExtension: "cube")].compactMap { $0 }
+        p.prompt = "Load"
+        p.message = "Choose a 3D LUT file (.cube) for Loupe preview and Camera JPEG export."
+        p.beginSheetModal(for: window) { [weak self] r in
+            guard r == .OK, let u = p.url, let self = self else { return }
+            guard let lut = FilmLook.loadCube(path: u.path) else {
+                self.session.message = "Could not read 3D LUT from \(u.lastPathComponent)."
+                return
+            }
+            self.pad.filmCubePath = u.path
+            self.pad.filmPreset = FilmPreset.custom.rawValue
+            self.filmSettingsChanged()
+            self.session.message = "Loaded \(lut.dimension)³ LUT: \(u.lastPathComponent)."
+        }
     }
     @objc func menuToggleSimplePanel(_ sender: Any?) { pad.simplePanel.toggle() }
     @objc func menuMoveToTrash(_ sender: Any?) { moveToTrash() }
@@ -64,6 +112,7 @@ extension Controller: NSMenuItemValidation {
         case #selector(menuToggleFocusPeaking(_:)): item.state = pad.focusPeaking ? .on : .off
         case #selector(menuToggleClipping(_:)): item.state = pad.showClipping ? .on : .off
         case #selector(menuToggleDarkLoupe(_:)): item.state = pad.darkLoupe ? .on : .off
+        case #selector(menuToggleFilmLook(_:)): item.state = pad.filmSettings.isActive ? .on : .off
         case #selector(menuToggleSimplePanel(_:)): item.state = pad.simplePanel ? .on : .off
         case #selector(menuAutoAdvance(_:)): item.state = autoAdvance ? .on : .off
         case #selector(menuMoveToTrash(_:)):

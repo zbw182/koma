@@ -381,6 +381,28 @@ final class Pad: ObservableObject {
     @Published var simplePanel: Bool { didSet { defaults.set(simplePanel, forKey: "view.simplePanel") } }
     /// Loupe and compare on sumi ink instead of washi paper, for judging exposure without a bright surround (B).
     @Published var darkLoupe: Bool { didSet { defaults.set(darkLoupe, forKey: "view.darkLoupe") } }
+    /// Film look / LUT preset applied to Loupe preview (L) and Camera JPEG export.
+    @Published var filmPreset: String {
+        didSet {
+            defaults.set(filmPreset, forKey: "film.preset")
+            if filmPreset != FilmPreset.none.rawValue { filmLastPreset = filmPreset }
+        }
+    }
+    var filmLastPreset: String { didSet { defaults.set(filmLastPreset, forKey: "film.lastPreset") } }
+    @Published var filmCubePath: String { didSet { defaults.set(filmCubePath, forKey: "film.cubePath") } }
+    @Published var filmStrength: Double { didSet { defaults.set(filmStrength, forKey: "film.strength") } }
+    @Published var filmGrain: Double { didSet { defaults.set(filmGrain, forKey: "film.grain") } }
+    @Published var filmBloom: Double { didSet { defaults.set(filmBloom, forKey: "film.bloom") } }
+
+    var filmSettings: FilmSettings {
+        FilmSettings(
+            preset: FilmPreset(rawValue: filmPreset) ?? .none,
+            customCubePath: filmCubePath,
+            strength: filmStrength,
+            grain: filmGrain,
+            bloom: filmBloom
+        )
+    }
     /// Clock corrections per camera body (serial number), in seconds. Kept: a body keeps drifting the same way.
     @Published var clockOffsets: [String: Double] { didSet { defaults.set(clockOffsets, forKey: "clock.offsets") } }
     /// T also sets this colour label (1-5, 0 = none), for Lightroom, which does not read the tag.
@@ -415,6 +437,12 @@ final class Pad: ObservableObject {
         showClipping = defaults.bool(forKey: "view.showClipping")
         simplePanel = defaults.object(forKey: "view.simplePanel") as? Bool ?? true
         darkLoupe = defaults.bool(forKey: "view.darkLoupe")
+        filmPreset = defaults.string(forKey: "film.preset") ?? FilmPreset.none.rawValue
+        filmLastPreset = defaults.string(forKey: "film.lastPreset") ?? FilmPreset.cinema90s.rawValue
+        filmCubePath = defaults.string(forKey: "film.cubePath") ?? ""
+        filmStrength = defaults.object(forKey: "film.strength") as? Double ?? 0.85
+        filmGrain = defaults.object(forKey: "film.grain") as? Double ?? 0.45
+        filmBloom = defaults.object(forKey: "film.bloom") as? Double ?? 0.35
         copyFormat = defaults.integer(forKey: "pad.copyFormat")
         copyRename = defaults.object(forKey: "pad.copyRename") as? Bool ?? false
         copyMetadata = defaults.object(forKey: "pad.copyMetadata") as? Bool ?? false

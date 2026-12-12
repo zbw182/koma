@@ -23,10 +23,16 @@ final class LoupeView: NSView {
     /// Focus peaking / clipping, a sublayer of the image so it turns and zooms with it.
     private let overlayLayer = CALayer()
     private var currentImage: CGImage?
+    private var rawContents: Any?
+    private var currentAdobeRGB = false
+    private var gradedKey: String?
+    private var gradedImage: CGImage?
     private var overlayKey: String?
     private static let overlayQueue = DispatchQueue(label: "com.zbw182.koma.overlay", qos: .userInitiated)
+    private static let filmQueue = DispatchQueue(label: "com.zbw182.koma.film", qos: .userInitiated)
     private static let tokenLock = NSLock()
     private static var latestToken = 0
+    private static var latestFilmToken = 0
 
     private(set) var photoID: Int?
     private var orientation = 1
@@ -124,6 +130,9 @@ final class LoupeView: NSView {
         photoID = nil
         imageLayer.contents = nil
         currentImage = nil
+        rawContents = nil
+        gradedKey = nil
+        gradedImage = nil
         fullSize = .zero
         relayout()
         updateInfo()
@@ -137,10 +146,16 @@ final class LoupeView: NSView {
         let samePhoto = photoID == p.id
         photoID = p.id
         orientation = p.orientation
+        currentAdobeRGB = Export.isAdobeRGB(p)
         if let d = image {
             // an IOSurface (libjpeg-turbo) is shown without a copy; screenshots need the CGImage
-            imageLayer.contents = (Snapshot.capturing ? nil : d.surface) ?? d.image
+            let raw: Any = (Snapshot.capturing ? nil : d.surface) ?? d.image
+            rawContents = raw
             currentImage = d.image
+            let filmOn = controller?.pad.filmSettings.isActive == true
+            if !filmOn || !samePhoto || imageLayer.contents == nil {
+                imageLayer.contents = raw
+            }
             // thumbnails only know the aspect ratio; keep the last full size if it matches
             if d.isFull || d.fullSize.width >= 2000 || fullSize == .zero || !sameAspect(d.fullSize, fullSize) {
                 fullSize = d.fullSize
@@ -148,11 +163,50 @@ final class LoupeView: NSView {
         } else if !samePhoto {
             imageLayer.contents = nil
             currentImage = nil
+            rawContents = nil
+            gradedKey = nil
+            gradedImage = nil
         }
         CATransaction.commit()
         relayout()
         updateInfo()
+        refreshFilm()
         refreshOverlay()
+    }
+
+    /// Applies the active FilmLook (LUT + grain + bloom) on the GPU for live Loupe preview (L).
+    func refreshFilm() {
+        guard let c = controller, let img = currentImage, let id = photoID else { return }
+        let settings = c.pad.filmSettings
+        guard settings.isActive else {
+            Self.tokenLock.lock(); Self.latestFilmToken += 1; Self.tokenLock.unlock()
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            imageLayer.contents = rawContents
+            CATransaction.commit()
+            return
+        }
+        let key = "\(id)-\(img.width)-\(settings.cacheKey)"
+        if key == gradedKey, let cached = gradedImage {
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            imageLayer.contents = cached
+            CATransaction.commit()
+            return
+        }
+        Self.tokenLock.lock(); Self.latestFilmToken += 1; let token = Self.latestFilmToken; Self.tokenLock.unlock()
+        let adobe = currentAdobeRGB
+        Self.filmQueue.async { [weak self] in
+            let stale = { Self.tokenLock.lock(); defer { Self.tokenLock.unlock() }; return Self.latestFilmToken != token }
+            if stale() { return }
+            guard let graded = FilmLook.apply(to: img, settings: settings, adobeRGB: adobe) else { return }
+            DispatchQueue.main.async {
+                guard let self = self, !stale(), self.photoID == id else { return }
+                self.gradedKey = key
+                self.gradedImage = graded
+                CATransaction.begin(); CATransaction.setDisableActions(true)
+                self.imageLayer.contents = graded
+                CATransaction.commit()
+            }
+        }
     }
 
     /// Focus peaking and clipping for the image on screen, computed in the background (newest request wins).
@@ -304,6 +358,13 @@ final class LoupeView: NSView {
         let when = ExifDate.displayFormatter.string(from: p.captureDate)
         var info = "\(c.session.currentIndex + 1) / \(c.session.visible.count)     \(p.name)     \(when)"
         if zoomed { info += "     100%" }
+        if c.pad.filmSettings.isActive {
+            let fs = c.pad.filmSettings
+            let tag = fs.preset == .custom && !fs.customCubePath.isEmpty
+                ? ((fs.customCubePath as NSString).lastPathComponent as NSString).deletingPathExtension
+                : (fs.preset == .none ? "Film" : fs.preset.label)
+            info += "     \(tag)"
+        }
         if let ppl = p.people, !ppl.isEmpty { info += "     " + ppl.map { Codes.expand($0) }.joined(separator: ", ") }
         infoLayer.string = info
         starsLayer.string = p.rating > 0 ? String(repeating: "★", count: p.rating) : ""

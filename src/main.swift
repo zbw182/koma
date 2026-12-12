@@ -88,6 +88,7 @@ enum Menus {
         view.addItem(item("Camera Info (I)", #selector(Controller.menuToggleInfo(_:)), "", c))
         view.addItem(item("Focus Peaking (F)", #selector(Controller.menuToggleFocusPeaking(_:)), "", c))
         view.addItem(item("Highlight and Shadow Clipping (J)", #selector(Controller.menuToggleClipping(_:)), "", c))
+        view.addItem(item("Film Look Preview (L)", #selector(Controller.menuToggleFilmLook(_:)), "", c))
         view.addItem(item("Dark Loupe Background (B)", #selector(Controller.menuToggleDarkLoupe(_:)), "", c))
         view.addItem(.separator())
         view.addItem(item("Larger Thumbnails", #selector(Controller.menuBigger(_:)), "+", c))

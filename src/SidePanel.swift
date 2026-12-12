@@ -374,6 +374,7 @@ struct SidePanel: View {
                 Toggle("Write metadata", isOn: $pad.copyMetadata).toggleStyle(.checkbox)
             }
             FormatChoice(pad: pad)
+            FilmLookControls(pad: pad, controller: controller)
             HStack(spacing: 8) {
                 WithCounts(counts: session.counts) {
                     Button(pad.copyFormat == 1 ? "Export \(count) JPEGs" : "Copy \(count) photos") { controller.copySelection(rename: pad.copyRename, withMetadata: pad.copyMetadata) }
@@ -552,7 +553,7 @@ private struct KeysSection: View {
                 Text("P person shown in this photo")
                 Text("⌘Y copy selection to folder  ·  ⌘⌫ to Trash")
                 Text("I camera info  ·  F focus peaking  ·  J clipping")
-                Text("B loupe on paper or ink")
+                Text("B loupe on paper or ink  ·  L film look")
                 Text("E edit in Lightroom")
                 Text("⇥ panel  ·  ⌘+ and ⌘- thumbnail size")
             }
@@ -615,6 +616,88 @@ private struct FormatChoice: View {
             }
         }
         .help("Camera JPEG: the JPEG your camera made, taken out of the raw, with the camera's EXIF and your caption. Full size is not compressed again.")
+    }
+}
+
+/// Film look / .cube 3D LUT picker + Strength, Grain & Bloom sliders (live Loupe preview + Camera JPEG export).
+private struct FilmLookControls: View {
+    @ObservedObject var pad: Pad
+    let controller: Controller
+
+    private var active: Bool { pad.filmPreset != FilmPreset.none.rawValue }
+    private var customName: String {
+        pad.filmCubePath.isEmpty ? ".cube…" : ((pad.filmCubePath as NSString).lastPathComponent as NSString).deletingPathExtension
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Text("Film").font(.system(size: 11)).foregroundStyle(.secondary)
+                Chip(title: "Off", on: pad.filmPreset == FilmPreset.none.rawValue) {
+                    pad.filmPreset = FilmPreset.none.rawValue
+                    controller.filmSettingsChanged()
+                }
+                Chip(title: "90s Cinema", on: pad.filmPreset == FilmPreset.cinema90s.rawValue) {
+                    pad.filmPreset = FilmPreset.cinema90s.rawValue
+                    controller.filmSettingsChanged()
+                }
+                Chip(title: "Portra", on: pad.filmPreset == FilmPreset.portra.rawValue) {
+                    pad.filmPreset = FilmPreset.portra.rawValue
+                    controller.filmSettingsChanged()
+                }
+            }
+            HStack(spacing: 5) {
+                Chip(title: "Sumi B&W", on: pad.filmPreset == FilmPreset.sumiBW.rawValue) {
+                    pad.filmPreset = FilmPreset.sumiBW.rawValue
+                    controller.filmSettingsChanged()
+                }
+                Chip(title: customName, on: pad.filmPreset == FilmPreset.custom.rawValue) {
+                    if pad.filmCubePath.isEmpty || pad.filmPreset == FilmPreset.custom.rawValue {
+                        controller.chooseCubeLUT()
+                    } else {
+                        pad.filmPreset = FilmPreset.custom.rawValue
+                        controller.filmSettingsChanged()
+                    }
+                }
+                if !pad.filmCubePath.isEmpty && pad.filmPreset == FilmPreset.custom.rawValue {
+                    Text("Change…")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Theme.sumiSoftC)
+                        .onTapGesture { controller.chooseCubeLUT() }
+                }
+            }
+            if active {
+                sliderRow("Strength", value: $pad.filmStrength)
+                sliderRow("Grain", value: $pad.filmGrain)
+                sliderRow("Bloom", value: $pad.filmBloom)
+                if pad.copyFormat == 0 {
+                    Text("Previews in loupe (L). Switch to Camera JPEG above to bake into exports.")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(.top, 2)
+        .help("Applies a GPU 3D LUT + 35mm grain + soft bloom in the Loupe (L) and on Camera JPEG exports. Original RAWs are never touched.")
+    }
+
+    private func sliderRow(_ label: String, value: Binding<Double>) -> some View {
+        HStack(spacing: 6) {
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .frame(width: 52, alignment: .leading)
+            Slider(value: Binding(
+                get: { value.wrappedValue },
+                set: { value.wrappedValue = $0; controller.filmSettingsChanged() }
+            ), in: 0...1)
+            .controlSize(.small)
+            Text("\(Int((value.wrappedValue * 100).rounded()))%")
+                .font(.system(size: 10.5, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .frame(width: 32, alignment: .trailing)
+        }
     }
 }
 

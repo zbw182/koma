@@ -50,8 +50,31 @@ enum Export {
         return encode(img, quality: 0.9)
     }
 
+    /// Applies optional resizing and/or a FilmLook 3D LUT + grain + bloom to JPEG data.
+    /// Pixels stay in the camera's stored orientation; EXIF orientation rotates them on display.
+    static func processed(_ jpeg: Data, longEdge: Int?, film: FilmSettings?, adobeRGB: Bool) -> Data? {
+        guard let src = CGImageSourceCreateWithData(jpeg as CFData, nil) else { return nil }
+        var img: CGImage?
+        if let edge = longEdge {
+            img = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                                               kCGImageSourceThumbnailMaxPixelSize: edge,
+                                                               kCGImageSourceCreateThumbnailWithTransform: false] as CFDictionary)
+        } else {
+            img = CGImageSourceCreateImageAtIndex(src, 0, nil)
+        }
+        guard var decoded = img else { return nil }
+        if let f = film, f.isActive {
+            guard let graded = FilmLook.apply(to: decoded, settings: f, adobeRGB: adobeRGB) else { return nil }
+            decoded = graded
+        } else if adobeRGB, let cs = CGColorSpace(name: CGColorSpace.adobeRGB1998), let labelled = decoded.copy(colorSpace: cs) {
+            decoded = labelled
+        }
+        return encode(decoded, quality: longEdge == nil ? 0.93 : 0.90)
+    }
+
     /// Writes the JPEGs into `dest` under their new names. A photo whose JPEG is already there is skipped.
     static func run(_ photos: [Photo], to dest: URL, name: (Photo, Int) -> String?, longEdge: Int?,
+                    film: FilmSettings? = nil,
                     progress: (Int) -> Void, cancelled: () -> Bool) -> (done: [Item], skipped: [String], errors: [String], bytes: Int64) {
         let fm = FileManager.default
         var done: [Item] = [], skipped: [String] = [], errors: [String] = []
@@ -62,6 +85,7 @@ enum Export {
         } catch {
             return ([], [], ["Cannot create \(dest.path): \(error.localizedDescription)"], 0)
         }
+        let applyFilm = film?.isActive == true
         for (i, p) in photos.enumerated() {
             if cancelled() { break }
             defer { progress(i + 1) }
@@ -70,18 +94,20 @@ enum Export {
             if fm.fileExists(atPath: target.path) || claimed.contains(target.path.lowercased()) { skipped.append(p.name); continue }
             guard var data = cameraJPEG(p) else { errors.append("\(p.name): no JPEG inside"); continue }
             let adobe = isAdobeRGB(p)
-            if let e = longEdge {
-                guard let small = resized(data, longEdge: e, adobeRGB: adobe) else { errors.append("\(p.name): could not make it smaller"); continue }
-                data = small
+            if longEdge != nil || applyFilm {
+                guard let out = processed(data, longEdge: longEdge, film: film, adobeRGB: adobe) else {
+                    errors.append("\(p.name): could not process JPEG"); continue
+                }
+                data = out
             }
             do {
                 // under a temporary name first, so a half-written JPEG never sits under the real name
-                let tmp = dest.appendingPathComponent("." + target.lastPathComponent + ".pitpick-partial")
+                let tmp = dest.appendingPathComponent("." + target.lastPathComponent + ".koma-partial")
                 try data.write(to: tmp)
                 try fm.moveItem(at: tmp, to: target)
                 claimed.insert(target.path.lowercased())
                 bytes += Int64(data.count)
-                done.append(Item(photo: p, url: target, adobeRGB: adobe, fullSize: longEdge == nil))
+                done.append(Item(photo: p, url: target, adobeRGB: adobe, fullSize: longEdge == nil && !applyFilm))
             } catch {
                 errors.append("\(p.name): \(error.localizedDescription)")
             }

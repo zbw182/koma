@@ -549,6 +549,7 @@ final class Controller: NSObject, NSWindowDelegate {
         case "f": toggleFocusPeaking()
         case "j": toggleClipping()
         case "b": toggleDarkLoupe()
+        case "l": toggleFilmLook()
         default: return false
         }
         return true
@@ -998,11 +999,13 @@ final class Controller: NSObject, NSWindowDelegate {
         let dest = copyDestination()
         let values = pad.v
         let edge = pad.jpegLongEdge > 0 ? pad.jpegLongEdge : nil
+        let film = pad.filmSettings
         let total = photos.count
         let start = nowMs()
         session.busy = "Exporting JPEGs: 0 / \(total)"
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             let res = Export.run(photos, to: dest, name: { p, n in rename ? values.fileName(photo: p, seq: n) : nil }, longEdge: edge,
+                                 film: film.isActive ? film : nil,
                                  progress: { done in DispatchQueue.main.async { [weak self] in self?.session.busy = "Exporting JPEGs: \(done) / \(total)" } },
                                  cancelled: { false })
             var metaFailed = 0

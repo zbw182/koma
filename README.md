@@ -8,6 +8,7 @@ Named after *koma* (コマ, a film/photo frame in Japanese), Koma is an open-sou
 
 ## What's different in Koma
 - **Washi & sumi UI** — warm *washi*-paper gallery surface, *sumi*-ink typography and `「` `」` viewfinder brackets matching the app icon; press **`B`** to toggle the loupe and compare views between paper and dark ink.
+- **Film Look & `.cube` 3D LUTs (`L`)** — GPU-accelerated Core Image film emulation with built-in looks (**90s Cinema**, **Portra**, **Sumi B&W**) plus custom **`.cube` 3D LUT** loading, **Strength**, **35mm Grain**, and **Bloom** sliders. Preview live in the Loupe (`L`) and bake directly into **Camera JPEG** exports without ever touching original RAWs.
 - **Sony ARW fast path** — Sony `.ARW` (and Nikon `.NEF`, Pentax `.PEF`) get the same treatment as Canon `.CR3`: Koma reads the camera's full-size embedded JPEG (8640×5760 on an A1 II) straight out of the file and decodes it on several cores with libjpeg-turbo, so browsing stays sharp, 100% zoom is instant and **Camera JPEG** export works without developing the raw.
 - **Camera info (`I`)** — shutter speed, aperture, ISO, exposure compensation, focal length and lens under every photo in the loupe and in compare.
 - **Focus peaking (`F`) and clipping (`J`)** — sharp edges in green; clipped highlights in red and crushed shadows in blue. Computed in the background and drawn over the photo, also when zoomed.
@@ -34,6 +35,7 @@ Named after *koma* (コマ, a film/photo frame in Japanese), Koma is an open-sou
 | `F` | Focus peaking |
 | `J` | Highlight and shadow clipping |
 | `B` | Toggle loupe / compare background (washi paper or dark ink) |
+| `L` | Toggle Film Look / `.cube` LUT preview |
 | `1`–`5`, `0` | Star ratings / clear stars |
 | `6` `7` `8` `9` | Red, yellow, green, blue colour label |
 | `⌘Z`, `⇧⌘Z` | Undo / redo tag, stars, or label |
