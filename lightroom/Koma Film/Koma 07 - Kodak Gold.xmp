@@ -4,7 +4,7 @@
     xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
    crs:PresetType="Normal"
    crs:Cluster=""
-   crs:UUID="ADDFA92393CD530C8DAD2B8964C6121C"
+   crs:UUID="B318BE04AC5750909E3840E927A389D2"
    crs:SupportsAmount2="True"
    crs:SupportsAmount="True"
    crs:SupportsColor="True"
@@ -34,67 +34,67 @@
    crs:OverrideLookVignette="True"
    crs:ToneCurveName2012="Custom"
    crs:HasSettings="True"
-   crs:Contrast2012="+14"
-   crs:Highlights2012="-24"
-   crs:Shadows2012="+16"
-   crs:Whites2012="-8"
-   crs:Blacks2012="-6"
-   crs:Texture="-8"
-   crs:Clarity2012="-8"
-   crs:Dehaze="-5"
-   crs:Vibrance="+12"
-   crs:Saturation="-2"
-   crs:HueAdjustmentRed="+8"
-   crs:HueAdjustmentOrange="+2"
-   crs:HueAdjustmentYellow="-8"
-   crs:HueAdjustmentGreen="-14"
-   crs:HueAdjustmentAqua="-10"
-   crs:HueAdjustmentBlue="-14"
+   crs:Contrast2012="+6"
+   crs:Highlights2012="-14"
+   crs:Shadows2012="+10"
+   crs:Whites2012="-4"
+   crs:Blacks2012="-3"
+   crs:Texture="0"
+   crs:Clarity2012="-3"
+   crs:Dehaze="0"
+   crs:Vibrance="+6"
+   crs:Saturation="-1"
+   crs:HueAdjustmentRed="+4"
+   crs:HueAdjustmentOrange="+1"
+   crs:HueAdjustmentYellow="-5"
+   crs:HueAdjustmentGreen="-8"
+   crs:HueAdjustmentAqua="-6"
+   crs:HueAdjustmentBlue="-8"
    crs:HueAdjustmentPurple="0"
-   crs:HueAdjustmentMagenta="+4"
-   crs:SaturationAdjustmentRed="+14"
-   crs:SaturationAdjustmentOrange="+6"
-   crs:SaturationAdjustmentYellow="+16"
-   crs:SaturationAdjustmentGreen="-14"
-   crs:SaturationAdjustmentAqua="-14"
-   crs:SaturationAdjustmentBlue="-16"
-   crs:SaturationAdjustmentPurple="-16"
-   crs:SaturationAdjustmentMagenta="-8"
-   crs:LuminanceAdjustmentRed="+2"
-   crs:LuminanceAdjustmentOrange="+10"
-   crs:LuminanceAdjustmentYellow="+8"
-   crs:LuminanceAdjustmentGreen="-8"
-   crs:LuminanceAdjustmentAqua="-8"
-   crs:LuminanceAdjustmentBlue="-14"
-   crs:LuminanceAdjustmentPurple="-8"
-   crs:LuminanceAdjustmentMagenta="-4"
+   crs:HueAdjustmentMagenta="+2"
+   crs:SaturationAdjustmentRed="+7"
+   crs:SaturationAdjustmentOrange="+3"
+   crs:SaturationAdjustmentYellow="+8"
+   crs:SaturationAdjustmentGreen="-8"
+   crs:SaturationAdjustmentAqua="-8"
+   crs:SaturationAdjustmentBlue="-10"
+   crs:SaturationAdjustmentPurple="-8"
+   crs:SaturationAdjustmentMagenta="-4"
+   crs:LuminanceAdjustmentRed="+1"
+   crs:LuminanceAdjustmentOrange="+5"
+   crs:LuminanceAdjustmentYellow="+4"
+   crs:LuminanceAdjustmentGreen="-4"
+   crs:LuminanceAdjustmentAqua="-4"
+   crs:LuminanceAdjustmentBlue="-8"
+   crs:LuminanceAdjustmentPurple="-4"
+   crs:LuminanceAdjustmentMagenta="-2"
    crs:SplitToningShadowHue="+46"
-   crs:SplitToningShadowSaturation="+18"
+   crs:SplitToningShadowSaturation="+8"
    crs:SplitToningHighlightHue="+44"
-   crs:SplitToningHighlightSaturation="+26"
+   crs:SplitToningHighlightSaturation="+12"
    crs:SplitToningBalance="+12"
    crs:ColorGradeMidtoneHue="+34"
-   crs:ColorGradeMidtoneSat="+8"
-   crs:ColorGradeShadowLum="+6"
-   crs:ColorGradeMidtoneLum="+4"
-   crs:ColorGradeHighlightLum="-2"
+   crs:ColorGradeMidtoneSat="+3"
+   crs:ColorGradeShadowLum="+2"
+   crs:ColorGradeMidtoneLum="+2"
+   crs:ColorGradeHighlightLum="-1"
    crs:ColorGradeBlending="+68"
    crs:ColorGradeGlobalHue="0"
    crs:ColorGradeGlobalSat="0"
    crs:ColorGradeGlobalLum="0"
-   crs:ShadowTint="+4"
-   crs:RedHue="+10"
-   crs:RedSaturation="+10"
-   crs:GreenHue="-10"
-   crs:GreenSaturation="-4"
-   crs:BlueHue="-16"
-   crs:BlueSaturation="-8"
-   crs:GrainAmount="+22"
-   crs:GrainSize="+28"
+   crs:ShadowTint="+2"
+   crs:RedHue="+4"
+   crs:RedSaturation="+4"
+   crs:GreenHue="-4"
+   crs:GreenSaturation="-2"
+   crs:BlueHue="-7"
+   crs:BlueSaturation="-4"
+   crs:GrainAmount="+12"
+   crs:GrainSize="+22"
    crs:GrainFrequency="+50"
-   crs:PostCropVignetteAmount="-6"
-   crs:PostCropVignetteMidpoint="+45"
-   crs:PostCropVignetteFeather="+75">
+   crs:PostCropVignetteAmount="-3"
+   crs:PostCropVignetteMidpoint="+50"
+   crs:PostCropVignetteFeather="+80">
    <crs:Name>
     <rdf:Alt>
      <rdf:li xml:lang="x-default">Koma 07 - Kodak Gold</rdf:li>
@@ -117,43 +117,43 @@
    </crs:Group>
    <crs:Description>
     <rdf:Alt>
-     <rdf:li xml:lang="x-default">Kodak Gold 200 nostalgic warmth: sun-drenched honey highlights, warm olive-amber shadows, rich warm reds and glowing golden skin.</rdf:li>
+     <rdf:li xml:lang="x-default">Kodak Gold 200 sun-drenched warmth: golden-honey highlights, soft warm shadows, nostalgic reds and glowing golden skin.</rdf:li>
     </rdf:Alt>
    </crs:Description>
    <crs:ToneCurvePV2012>
     <rdf:Seq>
-     <rdf:li>0, 12</rdf:li>
-     <rdf:li>48, 44</rdf:li>
-     <rdf:li>128, 132</rdf:li>
-     <rdf:li>204, 210</rdf:li>
-     <rdf:li>255, 242</rdf:li>
+     <rdf:li>0, 6</rdf:li>
+     <rdf:li>52, 50</rdf:li>
+     <rdf:li>128, 130</rdf:li>
+     <rdf:li>204, 208</rdf:li>
+     <rdf:li>255, 249</rdf:li>
     </rdf:Seq>
    </crs:ToneCurvePV2012>
    <crs:ToneCurvePV2012Red>
     <rdf:Seq>
-     <rdf:li>0, 6</rdf:li>
-     <rdf:li>56, 61</rdf:li>
-     <rdf:li>132, 136</rdf:li>
-     <rdf:li>210, 218</rdf:li>
+     <rdf:li>0, 3</rdf:li>
+     <rdf:li>58, 59</rdf:li>
+     <rdf:li>130, 132</rdf:li>
+     <rdf:li>210, 213</rdf:li>
      <rdf:li>255, 255</rdf:li>
     </rdf:Seq>
    </crs:ToneCurvePV2012Red>
    <crs:ToneCurvePV2012Green>
     <rdf:Seq>
-     <rdf:li>0, 4</rdf:li>
-     <rdf:li>56, 59</rdf:li>
-     <rdf:li>130, 132</rdf:li>
-     <rdf:li>210, 214</rdf:li>
-     <rdf:li>255, 253</rdf:li>
+     <rdf:li>0, 2</rdf:li>
+     <rdf:li>58, 59</rdf:li>
+     <rdf:li>130, 131</rdf:li>
+     <rdf:li>210, 211</rdf:li>
+     <rdf:li>255, 254</rdf:li>
     </rdf:Seq>
    </crs:ToneCurvePV2012Green>
    <crs:ToneCurvePV2012Blue>
     <rdf:Seq>
      <rdf:li>0, 0</rdf:li>
-     <rdf:li>56, 50</rdf:li>
-     <rdf:li>130, 124</rdf:li>
-     <rdf:li>208, 194</rdf:li>
-     <rdf:li>255, 232</rdf:li>
+     <rdf:li>58, 55</rdf:li>
+     <rdf:li>130, 127</rdf:li>
+     <rdf:li>210, 203</rdf:li>
+     <rdf:li>255, 245</rdf:li>
     </rdf:Seq>
    </crs:ToneCurvePV2012Blue>
   </rdf:Description>

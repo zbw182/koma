@@ -4,7 +4,7 @@
     xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
    crs:PresetType="Normal"
    crs:Cluster=""
-   crs:UUID="BB76D9A99BEE5645A1A86BEC1DF75155"
+   crs:UUID="D218084CA15A5B339A99954C81209819"
    crs:SupportsAmount2="True"
    crs:SupportsAmount="True"
    crs:SupportsColor="False"
@@ -34,41 +34,41 @@
    crs:OverrideLookVignette="True"
    crs:ToneCurveName2012="Custom"
    crs:HasSettings="True"
-   crs:Contrast2012="+32"
-   crs:Highlights2012="-22"
-   crs:Shadows2012="+10"
-   crs:Whites2012="+14"
-   crs:Blacks2012="-18"
-   crs:Texture="+4"
-   crs:Clarity2012="+10"
-   crs:Dehaze="+4"
-   crs:GrayMixerRed="+26"
-   crs:GrayMixerOrange="+22"
-   crs:GrayMixerYellow="+8"
-   crs:GrayMixerGreen="-8"
-   crs:GrayMixerAqua="-14"
-   crs:GrayMixerBlue="-24"
-   crs:GrayMixerPurple="-12"
-   crs:GrayMixerMagenta="+4"
+   crs:Contrast2012="+16"
+   crs:Highlights2012="-12"
+   crs:Shadows2012="+6"
+   crs:Whites2012="+8"
+   crs:Blacks2012="-10"
+   crs:Texture="+2"
+   crs:Clarity2012="+5"
+   crs:Dehaze="+2"
+   crs:GrayMixerRed="+18"
+   crs:GrayMixerOrange="+16"
+   crs:GrayMixerYellow="+6"
+   crs:GrayMixerGreen="-6"
+   crs:GrayMixerAqua="-10"
+   crs:GrayMixerBlue="-16"
+   crs:GrayMixerPurple="-8"
+   crs:GrayMixerMagenta="+2"
    crs:SplitToningShadowHue="+38"
-   crs:SplitToningShadowSaturation="+8"
+   crs:SplitToningShadowSaturation="+4"
    crs:SplitToningHighlightHue="+42"
-   crs:SplitToningHighlightSaturation="+10"
+   crs:SplitToningHighlightSaturation="+5"
    crs:SplitToningBalance="0"
    crs:ColorGradeMidtoneHue="+38"
-   crs:ColorGradeMidtoneSat="+4"
-   crs:ColorGradeShadowLum="+2"
-   crs:ColorGradeMidtoneLum="+2"
-   crs:ColorGradeHighlightLum="-2"
+   crs:ColorGradeMidtoneSat="+2"
+   crs:ColorGradeShadowLum="+1"
+   crs:ColorGradeMidtoneLum="+1"
+   crs:ColorGradeHighlightLum="-1"
    crs:ColorGradeBlending="+60"
    crs:ColorGradeGlobalHue="0"
    crs:ColorGradeGlobalSat="0"
    crs:ColorGradeGlobalLum="0"
-   crs:GrainAmount="+28"
-   crs:GrainSize="+28"
+   crs:GrainAmount="+16"
+   crs:GrainSize="+22"
    crs:GrainFrequency="+50"
-   crs:PostCropVignetteAmount="-12"
-   crs:PostCropVignetteMidpoint="+40"
+   crs:PostCropVignetteAmount="-6"
+   crs:PostCropVignetteMidpoint="+45"
    crs:PostCropVignetteFeather="+75">
    <crs:Name>
     <rdf:Alt>
@@ -92,16 +92,16 @@
    </crs:Group>
    <crs:Description>
     <rdf:Alt>
-     <rdf:li xml:lang="x-default">Tri-X 400 / Acros monochrome: red-filtered luminous skin, punchy deep blacks, rich silver-gelatin contrast and subtle selenium tone.</rdf:li>
+     <rdf:li xml:lang="x-default">Tri-X 400 / Acros monochrome: red-filtered luminous skin, rich silver-gelatin contrast and subtle warm selenium tone.</rdf:li>
     </rdf:Alt>
    </crs:Description>
    <crs:ToneCurvePV2012>
     <rdf:Seq>
-     <rdf:li>0, 12</rdf:li>
-     <rdf:li>48, 36</rdf:li>
-     <rdf:li>128, 132</rdf:li>
-     <rdf:li>204, 216</rdf:li>
-     <rdf:li>255, 246</rdf:li>
+     <rdf:li>0, 6</rdf:li>
+     <rdf:li>50, 44</rdf:li>
+     <rdf:li>128, 130</rdf:li>
+     <rdf:li>204, 211</rdf:li>
+     <rdf:li>255, 250</rdf:li>
     </rdf:Seq>
    </crs:ToneCurvePV2012>
    <crs:ToneCurvePV2012Red>

@@ -4,7 +4,7 @@
     xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
    crs:PresetType="Normal"
    crs:Cluster=""
-   crs:UUID="BDAE920DBAEE59FEA7411B9CC2C45A7E"
+   crs:UUID="381FE6AAEDDD57D7958686A0C98329CD"
    crs:SupportsAmount2="True"
    crs:SupportsAmount="True"
    crs:SupportsColor="True"
@@ -34,65 +34,65 @@
    crs:OverrideLookVignette="True"
    crs:ToneCurveName2012="Custom"
    crs:HasSettings="True"
-   crs:Contrast2012="+4"
-   crs:Highlights2012="-34"
-   crs:Shadows2012="+28"
-   crs:Whites2012="-8"
-   crs:Blacks2012="+10"
-   crs:Texture="-10"
-   crs:Clarity2012="-10"
-   crs:Dehaze="-6"
-   crs:Vibrance="+6"
-   crs:Saturation="-10"
-   crs:HueAdjustmentRed="+4"
-   crs:HueAdjustmentOrange="-3"
-   crs:HueAdjustmentYellow="-6"
-   crs:HueAdjustmentGreen="+14"
-   crs:HueAdjustmentAqua="-8"
-   crs:HueAdjustmentBlue="-10"
+   crs:Contrast2012="0"
+   crs:Highlights2012="-20"
+   crs:Shadows2012="+16"
+   crs:Whites2012="-4"
+   crs:Blacks2012="+6"
+   crs:Texture="0"
+   crs:Clarity2012="-4"
+   crs:Dehaze="-2"
+   crs:Vibrance="+4"
+   crs:Saturation="-6"
+   crs:HueAdjustmentRed="+2"
+   crs:HueAdjustmentOrange="-2"
+   crs:HueAdjustmentYellow="-4"
+   crs:HueAdjustmentGreen="+8"
+   crs:HueAdjustmentAqua="-4"
+   crs:HueAdjustmentBlue="-6"
    crs:HueAdjustmentPurple="0"
    crs:HueAdjustmentMagenta="0"
-   crs:SaturationAdjustmentRed="-4"
-   crs:SaturationAdjustmentOrange="+4"
-   crs:SaturationAdjustmentYellow="-14"
-   crs:SaturationAdjustmentGreen="-26"
-   crs:SaturationAdjustmentAqua="-18"
-   crs:SaturationAdjustmentBlue="-20"
-   crs:SaturationAdjustmentPurple="-18"
-   crs:SaturationAdjustmentMagenta="-12"
-   crs:LuminanceAdjustmentRed="+6"
-   crs:LuminanceAdjustmentOrange="+16"
-   crs:LuminanceAdjustmentYellow="+8"
-   crs:LuminanceAdjustmentGreen="+4"
-   crs:LuminanceAdjustmentAqua="+6"
-   crs:LuminanceAdjustmentBlue="+4"
+   crs:SaturationAdjustmentRed="-2"
+   crs:SaturationAdjustmentOrange="+2"
+   crs:SaturationAdjustmentYellow="-8"
+   crs:SaturationAdjustmentGreen="-16"
+   crs:SaturationAdjustmentAqua="-10"
+   crs:SaturationAdjustmentBlue="-12"
+   crs:SaturationAdjustmentPurple="-10"
+   crs:SaturationAdjustmentMagenta="-6"
+   crs:LuminanceAdjustmentRed="+4"
+   crs:LuminanceAdjustmentOrange="+8"
+   crs:LuminanceAdjustmentYellow="+4"
+   crs:LuminanceAdjustmentGreen="+2"
+   crs:LuminanceAdjustmentAqua="+4"
+   crs:LuminanceAdjustmentBlue="+2"
    crs:LuminanceAdjustmentPurple="0"
    crs:LuminanceAdjustmentMagenta="0"
    crs:SplitToningShadowHue="+185"
-   crs:SplitToningShadowSaturation="+10"
+   crs:SplitToningShadowSaturation="+5"
    crs:SplitToningHighlightHue="+42"
-   crs:SplitToningHighlightSaturation="+14"
+   crs:SplitToningHighlightSaturation="+7"
    crs:SplitToningBalance="+10"
    crs:ColorGradeMidtoneHue="+28"
-   crs:ColorGradeMidtoneSat="+6"
-   crs:ColorGradeShadowLum="+10"
-   crs:ColorGradeMidtoneLum="+6"
-   crs:ColorGradeHighlightLum="-2"
+   crs:ColorGradeMidtoneSat="+2"
+   crs:ColorGradeShadowLum="+4"
+   crs:ColorGradeMidtoneLum="+3"
+   crs:ColorGradeHighlightLum="-1"
    crs:ColorGradeBlending="+72"
    crs:ColorGradeGlobalHue="0"
    crs:ColorGradeGlobalSat="0"
    crs:ColorGradeGlobalLum="0"
-   crs:ShadowTint="+2"
-   crs:RedHue="+6"
-   crs:RedSaturation="+4"
-   crs:GreenHue="+12"
-   crs:GreenSaturation="-12"
-   crs:BlueHue="-10"
-   crs:BlueSaturation="-10"
-   crs:GrainAmount="+18"
-   crs:GrainSize="+24"
-   crs:GrainFrequency="+52"
-   crs:PostCropVignetteAmount="-4"
+   crs:ShadowTint="+1"
+   crs:RedHue="+3"
+   crs:RedSaturation="+2"
+   crs:GreenHue="+6"
+   crs:GreenSaturation="-6"
+   crs:BlueHue="-5"
+   crs:BlueSaturation="-5"
+   crs:GrainAmount="+10"
+   crs:GrainSize="+20"
+   crs:GrainFrequency="+50"
+   crs:PostCropVignetteAmount="0"
    crs:PostCropVignetteMidpoint="+50"
    crs:PostCropVignetteFeather="+80">
    <crs:Name>
@@ -117,43 +117,43 @@
    </crs:Group>
    <crs:Description>
     <rdf:Alt>
-     <rdf:li xml:lang="x-default">Kodak Portra 400 overexposed pastel print: airy lifted shadows, luminous creamy-peach skin, soft sage greens and powder blues.</rdf:li>
+     <rdf:li xml:lang="x-default">Kodak Portra 400 airy pastel print: softly lifted shadows, luminous creamy-peach skin, muted sage greens and powder blues.</rdf:li>
     </rdf:Alt>
    </crs:Description>
    <crs:ToneCurvePV2012>
     <rdf:Seq>
-     <rdf:li>0, 18</rdf:li>
-     <rdf:li>52, 54</rdf:li>
-     <rdf:li>128, 134</rdf:li>
-     <rdf:li>204, 210</rdf:li>
-     <rdf:li>255, 246</rdf:li>
+     <rdf:li>0, 9</rdf:li>
+     <rdf:li>54, 54</rdf:li>
+     <rdf:li>128, 131</rdf:li>
+     <rdf:li>204, 208</rdf:li>
+     <rdf:li>255, 250</rdf:li>
     </rdf:Seq>
    </crs:ToneCurvePV2012>
    <crs:ToneCurvePV2012Red>
     <rdf:Seq>
-     <rdf:li>0, 4</rdf:li>
-     <rdf:li>56, 59</rdf:li>
-     <rdf:li>130, 133</rdf:li>
-     <rdf:li>210, 215</rdf:li>
+     <rdf:li>0, 2</rdf:li>
+     <rdf:li>58, 59</rdf:li>
+     <rdf:li>130, 131</rdf:li>
+     <rdf:li>210, 212</rdf:li>
      <rdf:li>255, 255</rdf:li>
     </rdf:Seq>
    </crs:ToneCurvePV2012Red>
    <crs:ToneCurvePV2012Green>
     <rdf:Seq>
-     <rdf:li>0, 4</rdf:li>
-     <rdf:li>56, 58</rdf:li>
-     <rdf:li>130, 131</rdf:li>
-     <rdf:li>210, 212</rdf:li>
+     <rdf:li>0, 2</rdf:li>
+     <rdf:li>58, 58</rdf:li>
+     <rdf:li>130, 130</rdf:li>
+     <rdf:li>210, 210</rdf:li>
      <rdf:li>255, 254</rdf:li>
     </rdf:Seq>
    </crs:ToneCurvePV2012Green>
    <crs:ToneCurvePV2012Blue>
     <rdf:Seq>
-     <rdf:li>0, 6</rdf:li>
-     <rdf:li>56, 58</rdf:li>
-     <rdf:li>130, 128</rdf:li>
-     <rdf:li>210, 204</rdf:li>
-     <rdf:li>255, 244</rdf:li>
+     <rdf:li>0, 3</rdf:li>
+     <rdf:li>58, 58</rdf:li>
+     <rdf:li>130, 129</rdf:li>
+     <rdf:li>210, 207</rdf:li>
+     <rdf:li>255, 249</rdf:li>
     </rdf:Seq>
    </crs:ToneCurvePV2012Blue>
   </rdf:Description>
