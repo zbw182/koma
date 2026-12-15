@@ -1,11 +1,10 @@
-// Face detection (Apple Vision), 5-point ArcFace alignment, CoreML ArcFace ResNet-50 embeddings,
+// Face detection (Apple Vision), 5-point face alignment, Apple Vision FeaturePrint embeddings,
 // lean binary per-folder caching, persistent named people, and 3-stage clustering for filtering.
-// Designed to stay lightweight: lazy + auto-unloading CoreML model, bounded 2-worker pool with
+// Designed to stay lightweight: 100% Apple Vision native (zero bundled model weights), bounded 2-worker pool with
 // autoreleasepool per photo, yields to active browsing, and stores avatar JPEGs only for cluster winners.
 import Foundation
 import AppKit
 import CoreGraphics
-import CoreML
 import Vision
 import CryptoKit
 import ImageIO
@@ -43,7 +42,7 @@ struct FaceBox: Codable {
 }
 
 struct CachedFace: Codable {
-    var embeddingF16: Data       // 512 Float16 values (1024 bytes), L2-normalized
+    var embeddingF16: Data       // Float16-packed L2-normalized Vision FeaturePrint vector
     var quality: Float           // capture quality * size score
     var box: FaceBox             // normalized Vision bounding box (for on-demand avatar crop)
 }
@@ -70,8 +69,6 @@ struct SavedPerson: Codable, Identifiable {
 // MARK: - Float16 packing & vector math
 
 private enum Vec {
-    static let dim = 512
-
     static func normalize(_ v: [Float]) -> [Float] {
         var sum: Float = 0
         for x in v { sum += x * x }
@@ -83,9 +80,9 @@ private enum Vec {
 
     @inline(__always)
     static func dot(_ a: [Float], _ b: [Float]) -> Float {
-        let n = min(a.count, b.count)
+        guard a.count == b.count, !a.isEmpty else { return 0 }
         var s: Float = 0
-        for i in 0..<n { s += a[i] * b[i] }
+        for i in 0..<a.count { s += a[i] * b[i] }
         return s
     }
 
@@ -157,100 +154,39 @@ private enum Vec {
     }
 }
 
-// MARK: - CoreML ArcFace ResNet-50 embedder + Vision detector (lazy load + idle unload)
+// MARK: - Apple Vision face detector + FeaturePrint embedder (100% OS-native, zero external weights)
 
 final class FaceEngine {
     static let shared = FaceEngine()
 
-    private let modelLock = NSLock()
-    /// Serializes CoreML prediction so macOS allocates only a single ANE/MPS activation plan (~250 MB) instead of one per thread.
-    private let inferLock = NSLock()
-    private let modelURL: URL?
-    private var model: MLModel?
-    private var faceConstraint: MLImageConstraint?
-    private var unloadWork: DispatchWorkItem?
-    private let idleUnloadSeconds: TimeInterval = 20
+    /// Aligned face crop size fed to Vision FeaturePrint (224x224 preserves crisp facial detail).
+    private static let cropSize = 224
 
-    private let inputName = "face"
-    private let outputName = "embedding"
-
-    // Standard InsightFace / ArcFace 112x112 canonical 5-point landmarks (top-left origin):
+    // Canonical 5-point face alignment coordinates for a 224x224 crop (top-left origin):
     // viewer's left eye, viewer's right eye, nose tip, viewer's left mouth corner, viewer's right mouth corner.
-    private static let arcFaceRef: [(Double, Double)] = [
-        (38.2946, 51.6963),
-        (73.5318, 51.5014),
-        (56.0252, 71.7366),
-        (41.5493, 92.3655),
-        (70.7299, 92.2041),
+    private static let canonicalRef: [(Double, Double)] = [
+        (76.5892, 103.3926),
+        (147.0636, 103.0028),
+        (112.0504, 143.4732),
+        (83.0986, 184.7310),
+        (141.4598, 184.4082),
     ]
 
-    var isAvailable: Bool { modelURL != nil }
+    var isAvailable: Bool { true }
 
-    private init() {
-        self.modelURL = Self.findModelURL()
-    }
+    private init() {}
 
-    /// Lazily loads the CoreML model on first inference so cache-hit folders & idle browsing use 0 MB of CoreML RAM.
-    private func acquireModel() -> (MLModel, MLImageConstraint?)? {
-        modelLock.lock()
-        defer { modelLock.unlock() }
-        unloadWork?.cancel()
-        unloadWork = nil
-        if let m = model { return (m, faceConstraint) }
-        guard let u = modelURL else { return nil }
-        let cfg = MLModelConfiguration()
-        cfg.computeUnits = .all
-        guard let m = try? MLModel(contentsOf: u, configuration: cfg) else { return nil }
-        let c = m.modelDescription.inputDescriptionsByName[inputName]?.imageConstraint
-        model = m
-        faceConstraint = c
-        return (m, c)
-    }
+    /// No-op retained for call-site compatibility (Apple Vision manages its own model lifecycle).
+    func scheduleIdleUnload() {}
 
-    /// Schedules releasing the CoreML model after idleUnloadSeconds to reclaim ~150-250 MB of ANE/model buffers.
-    func scheduleIdleUnload() {
-        modelLock.lock()
-        unloadWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self = self else { return }
-            self.modelLock.lock()
-            self.model = nil
-            self.faceConstraint = nil
-            self.unloadWork = nil
-            self.modelLock.unlock()
-        }
-        unloadWork = work
-        modelLock.unlock()
-        DispatchQueue.global(qos: .background).asyncAfter(deadline: .now() + idleUnloadSeconds, execute: work)
-    }
-
-    private static func findModelURL() -> URL? {
-        for name in ["ArcFaceR50", "MobileFaceNet"] {
-            if let u = Bundle.main.url(forResource: name, withExtension: "mlmodelc") {
-                return u
-            }
-        }
-        let exe = Bundle.main.executableURL?.deletingLastPathComponent()
-        var candidates: [URL] = []
-        for name in ["ArcFaceR50.mlmodelc", "MobileFaceNet.mlmodelc"] {
-            if let e = exe { candidates.append(e.appendingPathComponent("../Resources/\(name)").standardizedFileURL) }
-            candidates.append(URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-                .appendingPathComponent("vendor/face-model/\(name)").standardizedFileURL)
-            candidates.append(URL(fileURLWithPath: NSHomeDirectory())
-                .appendingPathComponent("koma/vendor/face-model/\(name)").standardizedFileURL)
-        }
-        return candidates.first { FileManager.default.fileExists(atPath: $0.path) }
-    }
-
-    /// Detects faces in a photo, aligns each to 112x112, and computes ArcFace 512-d embeddings.
+    /// Detects faces in a photo, aligns each to 224x224, and computes L2-normalized Vision FeaturePrint embeddings.
     /// Returns both the lean CachedFace records and transient avatar JPEGs for the caller to retain only for cluster winners.
     func analyze(ref: SourceRef, orientation: Int) -> [(face: CachedFace, thumbJPEG: Data)] {
         return autoreleasepool {
-            guard let (model, constraint) = acquireModel() else { return [] }
             guard let decoded = ImageDecoder.thumbnail(ref, maxPixels: 1280) else { return [] }
             let needsRotate = ref.cr3 != nil && orientation != 1
             let upright = needsRotate ? Self.rotateUpright(decoded.image, orientation: orientation) : decoded.image
-            return analyzeUpright(upright, model: model, constraint: constraint)
+            return analyzeUpright(upright)
         }
     }
 
@@ -264,7 +200,7 @@ final class FaceEngine {
         }
     }
 
-    private func analyzeUpright(_ image: CGImage, model: MLModel, constraint: MLImageConstraint?) -> [(face: CachedFace, thumbJPEG: Data)] {
+    private func analyzeUpright(_ image: CGImage) -> [(face: CachedFace, thumbJPEG: Data)] {
         let w = image.width, h = image.height
         guard w >= 64, h >= 64 else { return [] }
 
@@ -292,12 +228,12 @@ final class FaceEngine {
 
             let aligned: CGImage?
             if let pts5 = Self.extractFivePoints(obs: obs, imgW: w, imgH: h) {
-                aligned = Self.warpFace112(image: image, points5: pts5)
+                aligned = Self.warpFace(image: image, points5: pts5)
             } else {
-                aligned = Self.cropFallback112(image: image, box: box)
+                aligned = Self.cropFallback(image: image, box: box)
             }
-            guard let face112 = aligned,
-                  let emb = embedWithFlipTTA(face112, with: model, constraint: constraint) else { continue }
+            guard let faceCrop = aligned,
+                  let emb = embedWithFlipTTA(faceCrop) else { continue }
             guard let thumb = Self.cropAvatarJPEG(image: image, box: box, size: 96) else { continue }
 
             var capQ: Float = 0.5
@@ -323,10 +259,10 @@ final class FaceEngine {
     }
 
     /// Horizontal flip test-time augmentation: averages original + mirrored embeddings for stronger pose invariance.
-    private func embedWithFlipTTA(_ face112: CGImage, with model: MLModel, constraint: MLImageConstraint?) -> [Float]? {
-        guard let e1 = embed(face112, with: model, constraint: constraint) else { return nil }
-        guard let flipped = Self.flipHorizontal(face112),
-              let e2 = embed(flipped, with: model, constraint: constraint) else { return e1 }
+    private func embedWithFlipTTA(_ faceCrop: CGImage) -> [Float]? {
+        guard let e1 = embed(faceCrop) else { return nil }
+        guard let flipped = Self.flipHorizontal(faceCrop),
+              let e2 = embed(flipped) else { return e1 }
         return Vec.average([e1, e2])
     }
 
@@ -342,37 +278,35 @@ final class FaceEngine {
         return ctx.makeImage()
     }
 
-    private func embed(_ face112: CGImage, with model: MLModel, constraint: MLImageConstraint?) -> [Float]? {
-        let fv: MLFeatureValue
-        if let constraint = constraint {
-            guard let v = try? MLFeatureValue(cgImage: face112, constraint: constraint, options: nil) else { return nil }
-            fv = v
-        } else {
-            guard let v = try? MLFeatureValue(cgImage: face112, pixelsWide: 112, pixelsHigh: 112,
-                                              pixelFormatType: kCVPixelFormatType_32BGRA, options: nil) else { return nil }
-            fv = v
+    private func embed(_ faceCrop: CGImage) -> [Float]? {
+        let req = VNGenerateImageFeaturePrintRequest()
+        req.revision = VNGenerateImageFeaturePrintRequestRevision2
+        let handler = VNImageRequestHandler(cgImage: faceCrop, orientation: .up, options: [:])
+        do {
+            try handler.perform([req])
+        } catch {
+            return nil
         }
-        guard let provider = try? MLDictionaryFeatureProvider(dictionary: [inputName: fv]) else { return nil }
-        inferLock.lock()
-        let out = try? model.prediction(from: provider)
-        inferLock.unlock()
-        guard let arr = out?.featureValue(for: outputName)?.multiArrayValue else { return nil }
+        guard let obs = req.results?.first else { return nil }
+        let count = obs.elementCount
+        guard count > 0 else { return nil }
 
-        let count = arr.count
-        guard count == Vec.dim else { return nil }
         var vec = [Float](repeating: 0, count: count)
-        switch arr.dataType {
-        case .float16:
-            let ptr = arr.dataPointer.bindMemory(to: UInt16.self, capacity: count)
-            for i in 0..<count { vec[i] = Vec.halfToFloat(ptr[i]) }
-        case .float32:
-            let ptr = arr.dataPointer.bindMemory(to: Float.self, capacity: count)
-            for i in 0..<count { vec[i] = ptr[i] }
+        switch obs.elementType {
+        case .float:
+            guard obs.data.count >= count * MemoryLayout<Float>.stride else { return nil }
+            obs.data.withUnsafeBytes { raw in
+                let ptr = raw.bindMemory(to: Float.self)
+                for i in 0..<count { vec[i] = ptr[i] }
+            }
         case .double:
-            let ptr = arr.dataPointer.bindMemory(to: Double.self, capacity: count)
-            for i in 0..<count { vec[i] = Float(ptr[i]) }
+            guard obs.data.count >= count * MemoryLayout<Double>.stride else { return nil }
+            obs.data.withUnsafeBytes { raw in
+                let ptr = raw.bindMemory(to: Double.self)
+                for i in 0..<count { vec[i] = Float(ptr[i]) }
+            }
         default:
-            for i in 0..<count { vec[i] = arr[i].floatValue }
+            return nil
         }
         return Vec.normalize(vec)
     }
@@ -441,9 +375,9 @@ final class FaceEngine {
         return [leftEye, rightEye, noseTip, leftMouth, rightMouth]
     }
 
-    private static func warpFace112(image: CGImage, points5: [(Double, Double)]) -> CGImage? {
+    private static func warpFace(image: CGImage, points5: [(Double, Double)]) -> CGImage? {
         let n = Double(points5.count)
-        let ref = arcFaceRef
+        let ref = canonicalRef
         var mx = 0.0, my = 0.0, ux = 0.0, uy = 0.0
         for i in 0..<points5.count {
             mx += points5[i].0; my += points5[i].1
@@ -465,12 +399,13 @@ final class FaceEngine {
         let tx = ux - (a * mx - b * my)
         let ty = uy - (b * mx + a * my)
 
+        let sz = cropSize
         let cs = CGColorSpaceCreateDeviceRGB()
-        guard let ctx = CGContext(data: nil, width: 112, height: 112, bitsPerComponent: 8,
+        guard let ctx = CGContext(data: nil, width: sz, height: sz, bitsPerComponent: 8,
                                   bytesPerRow: 0, space: cs,
                                   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
         ctx.interpolationQuality = .high
-        ctx.translateBy(x: 0, y: 112)
+        ctx.translateBy(x: 0, y: CGFloat(sz))
         ctx.scaleBy(x: 1, y: -1)
         ctx.concatenate(CGAffineTransform(a: a, b: b, c: -b, d: a, tx: tx, ty: ty))
         ctx.translateBy(x: 0, y: CGFloat(image.height))
@@ -479,7 +414,7 @@ final class FaceEngine {
         return ctx.makeImage()
     }
 
-    private static func cropFallback112(image: CGImage, box: CGRect) -> CGImage? {
+    private static func cropFallback(image: CGImage, box: CGRect) -> CGImage? {
         let w = CGFloat(image.width), h = CGFloat(image.height)
         let cx = (box.origin.x + box.size.width / 2) * w
         let cy = (1 - (box.origin.y + box.size.height / 2)) * h
@@ -487,12 +422,13 @@ final class FaceEngine {
         let rect = CGRect(x: cx - side / 2, y: cy - side / 2, width: side, height: side)
             .intersection(CGRect(x: 0, y: 0, width: w, height: h))
         guard rect.width >= 8, rect.height >= 8, let cropped = image.cropping(to: rect) else { return nil }
+        let sz = cropSize
         let cs = CGColorSpaceCreateDeviceRGB()
-        guard let ctx = CGContext(data: nil, width: 112, height: 112, bitsPerComponent: 8,
+        guard let ctx = CGContext(data: nil, width: sz, height: sz, bitsPerComponent: 8,
                                   bytesPerRow: 0, space: cs,
                                   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
         ctx.interpolationQuality = .high
-        ctx.draw(cropped, in: CGRect(x: 0, y: 0, width: 112, height: 112))
+        ctx.draw(cropped, in: CGRect(x: 0, y: 0, width: sz, height: sz))
         return ctx.makeImage()
     }
 
@@ -533,7 +469,7 @@ final class FaceEngine {
 // MARK: - Lean binary per-folder face scan cache & persistent named people
 
 final class FaceStore {
-    static let cacheVersion = 3
+    static let cacheVersion = 4
 
     private static var cacheDirectory: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -542,7 +478,7 @@ final class FaceStore {
 
     private static var peopleFile: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Koma/people_v2.plist")
+            .appendingPathComponent("Koma/people_v3.plist")
     }
 
     static func cacheFile(for roots: [URL]) -> URL {
@@ -587,13 +523,13 @@ final class FaceStore {
 // MARK: - Clustering & Background Coordinator
 
 final class FaceCoordinator {
-    /// Cosine similarity thresholds for ArcFace ResNet-50 (WebFace600K) + flip-TTA.
-    static let savedRepThreshold: Float = 0.38
-    static let savedCentroidThreshold: Float = 0.36
-    static let clusterCentroidThreshold: Float = 0.36
-    static let clusterAvgLinkThreshold: Float = 0.30
-    static let clusterMaxLinkThreshold: Float = 0.38
-    static let singletonAssignThreshold: Float = 0.34
+    /// Cosine similarity thresholds for Apple Vision FeaturePrint (Revision 2) on 224x224 aligned face crops + flip-TTA.
+    static let savedRepThreshold: Float = 0.74
+    static let savedCentroidThreshold: Float = 0.72
+    static let clusterCentroidThreshold: Float = 0.72
+    static let clusterAvgLinkThreshold: Float = 0.68
+    static let clusterMaxLinkThreshold: Float = 0.76
+    static let singletonAssignThreshold: Float = 0.70
 
     /// Keep background workers modest (2) so culling stays snappy and peak RAM stays low.
     private let workerCount = 2
@@ -700,10 +636,10 @@ final class FaceCoordinator {
                 self.onUpdate?(initialClusters, status)
             }
 
-            // 100% cache hit: never even load the CoreML model!
+            // 100% cache hit: skip Vision scanning altogether
             guard !pending.isEmpty else { return }
 
-            // Give the initial grid thumbnail burst a head start before launching Vision + CoreML
+            // Give the initial grid thumbnail burst a head start before launching Vision
             if delayStart {
                 let waitUntil = Date(timeIntervalSinceNow: self.startDelaySeconds)
                 while Date() < waitUntil {
@@ -894,7 +830,7 @@ final class FaceCoordinator {
         var kept = existing.map { Vec.unpackF16($0) }
         for d in adding {
             let v = Vec.unpackF16(d)
-            let tooClose = kept.contains { Vec.dot($0, v) > 0.85 }
+            let tooClose = kept.contains { Vec.dot($0, v) > 0.94 }
             if !tooClose { kept.append(v) }
             if kept.count >= maxCount { break }
         }
@@ -1065,9 +1001,9 @@ final class FaceCoordinator {
     }
 
     /// Three-stage clustering:
-    /// 1) High-precision quality-weighted seeding (0.48)
-    /// 2) Agglomerative centroid merge (>= 0.36) guarded by average linkage (>= 0.30) & max link (>= 0.38)
-    /// 3) Singleton absorption into clearly-matching multi-photo clusters (>= 0.34 with >= 0.06 margin)
+    /// 1) High-precision quality-weighted seeding (0.80)
+    /// 2) Agglomerative centroid merge (>= 0.72) guarded by average linkage (>= 0.68) & max link (>= 0.76)
+    /// 3) Singleton absorption into clearly-matching multi-photo clusters (>= 0.70 with >= 0.04 margin)
     private static func clusterFaces(_ samples: [FaceSample]) -> [[FaceSample]] {
         guard !samples.isEmpty else { return [] }
         let sorted = samples.sorted { $0.quality > $1.quality }
@@ -1089,7 +1025,7 @@ final class FaceCoordinator {
 
         // Stage 1: tight initial seeding
         var groups: [Group] = []
-        let seedThresh: Float = 0.48
+        let seedThresh: Float = 0.80
         for s in sorted {
             var bestIdx = -1
             var bestSim: Float = seedThresh
@@ -1161,7 +1097,7 @@ final class FaceCoordinator {
                     }
                 }
                 if bestIdx >= 0 && bestSim >= Self.singletonAssignThreshold &&
-                    (bestSim >= 0.38 || (bestSim - max(0, secondSim)) >= 0.06) {
+                    (bestSim >= 0.76 || (bestSim - max(0, secondSim)) >= 0.04) {
                     groups[bestIdx].members.append(groups[i].members[0])
                     groups[bestIdx].recomputeCentroid()
                     absorbed.insert(i)
@@ -1179,7 +1115,7 @@ final class FaceCoordinator {
         let sorted = samples.sorted { $0.quality > $1.quality }
         var reps: [[Float]] = []
         for s in sorted {
-            if reps.isEmpty || !reps.contains(where: { Vec.dot($0, s.embedding) > 0.85 }) {
+            if reps.isEmpty || !reps.contains(where: { Vec.dot($0, s.embedding) > 0.94 }) {
                 reps.append(s.embedding)
             }
             if reps.count >= maxCount { break }

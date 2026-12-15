@@ -4,7 +4,7 @@
     xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
    crs:PresetType="Normal"
    crs:Cluster=""
-   crs:UUID="E339550467F859299738E9953A9320B5"
+   crs:UUID="381FE6AAEDDD57D7958686A0C98329CD"
    crs:SupportsAmount2="True"
    crs:SupportsAmount="True"
    crs:SupportsColor="True"
@@ -34,80 +34,80 @@
    crs:OverrideLookVignette="True"
    crs:ToneCurveName2012="Custom"
    crs:HasSettings="True"
-   crs:Contrast2012="+8"
-   crs:Highlights2012="-18"
-   crs:Shadows2012="+8"
+   crs:Contrast2012="0"
+   crs:Highlights2012="-20"
+   crs:Shadows2012="+16"
    crs:Whites2012="-4"
-   crs:Blacks2012="-5"
+   crs:Blacks2012="+6"
    crs:Texture="0"
-   crs:Clarity2012="-5"
+   crs:Clarity2012="-4"
    crs:Dehaze="-2"
-   crs:Vibrance="+6"
-   crs:Saturation="-2"
+   crs:Vibrance="+4"
+   crs:Saturation="-6"
    crs:HueAdjustmentRed="+2"
    crs:HueAdjustmentOrange="-2"
    crs:HueAdjustmentYellow="-4"
-   crs:HueAdjustmentGreen="+16"
-   crs:HueAdjustmentAqua="-6"
-   crs:HueAdjustmentBlue="-10"
-   crs:HueAdjustmentPurple="-6"
-   crs:HueAdjustmentMagenta="+2"
-   crs:SaturationAdjustmentRed="+10"
-   crs:SaturationAdjustmentOrange="+3"
-   crs:SaturationAdjustmentYellow="-4"
-   crs:SaturationAdjustmentGreen="-8"
-   crs:SaturationAdjustmentAqua="+6"
-   crs:SaturationAdjustmentBlue="+6"
-   crs:SaturationAdjustmentPurple="-6"
-   crs:SaturationAdjustmentMagenta="+4"
-   crs:LuminanceAdjustmentRed="+3"
-   crs:LuminanceAdjustmentOrange="+6"
-   crs:LuminanceAdjustmentYellow="+2"
-   crs:LuminanceAdjustmentGreen="-6"
-   crs:LuminanceAdjustmentAqua="-2"
-   crs:LuminanceAdjustmentBlue="-6"
-   crs:LuminanceAdjustmentPurple="-4"
+   crs:HueAdjustmentGreen="+8"
+   crs:HueAdjustmentAqua="-4"
+   crs:HueAdjustmentBlue="-6"
+   crs:HueAdjustmentPurple="0"
+   crs:HueAdjustmentMagenta="0"
+   crs:SaturationAdjustmentRed="-2"
+   crs:SaturationAdjustmentOrange="+2"
+   crs:SaturationAdjustmentYellow="-8"
+   crs:SaturationAdjustmentGreen="-16"
+   crs:SaturationAdjustmentAqua="-10"
+   crs:SaturationAdjustmentBlue="-12"
+   crs:SaturationAdjustmentPurple="-10"
+   crs:SaturationAdjustmentMagenta="-6"
+   crs:LuminanceAdjustmentRed="+4"
+   crs:LuminanceAdjustmentOrange="+8"
+   crs:LuminanceAdjustmentYellow="+4"
+   crs:LuminanceAdjustmentGreen="+2"
+   crs:LuminanceAdjustmentAqua="+4"
+   crs:LuminanceAdjustmentBlue="+2"
+   crs:LuminanceAdjustmentPurple="0"
    crs:LuminanceAdjustmentMagenta="0"
-   crs:SplitToningShadowHue="+198"
-   crs:SplitToningShadowSaturation="+14"
-   crs:SplitToningHighlightHue="+36"
-   crs:SplitToningHighlightSaturation="+9"
-   crs:SplitToningBalance="-14"
-   crs:ColorGradeMidtoneHue="+22"
-   crs:ColorGradeMidtoneSat="+3"
-   crs:ColorGradeShadowLum="+2"
-   crs:ColorGradeMidtoneLum="+2"
+   crs:SplitToningShadowHue="+185"
+   crs:SplitToningShadowSaturation="+5"
+   crs:SplitToningHighlightHue="+42"
+   crs:SplitToningHighlightSaturation="+7"
+   crs:SplitToningBalance="+10"
+   crs:ColorGradeMidtoneHue="+28"
+   crs:ColorGradeMidtoneSat="+2"
+   crs:ColorGradeShadowLum="+4"
+   crs:ColorGradeMidtoneLum="+3"
    crs:ColorGradeHighlightLum="-1"
-   crs:ColorGradeBlending="+60"
+   crs:ColorGradeBlending="+72"
    crs:ColorGradeGlobalHue="0"
    crs:ColorGradeGlobalSat="0"
    crs:ColorGradeGlobalLum="0"
-   crs:ShadowTint="-4"
+   crs:ShadowTint="+1"
    crs:RedHue="+3"
-   crs:RedSaturation="+5"
-   crs:GreenHue="+8"
-   crs:GreenSaturation="-2"
-   crs:BlueHue="-10"
-   crs:BlueSaturation="+4"
-   crs:GrainAmount="+14"
-   crs:GrainSize="+24"
+   crs:RedSaturation="+2"
+   crs:GreenHue="+6"
+   crs:GreenSaturation="-6"
+   crs:BlueHue="-5"
+   crs:BlueSaturation="-5"
+   crs:GrainAmount="+10"
+   crs:GrainSize="+20"
    crs:GrainFrequency="+50"
-   crs:PostCropVignetteAmount="-4"
-   crs:PostCropVignetteMidpoint="+45"
+   crs:PostCropVignetteAmount="0"
+   crs:PostCropVignetteMidpoint="+50"
    crs:PostCropVignetteFeather="+80">
    <crs:Name>
     <rdf:Alt>
-     <rdf:li xml:lang="x-default">Koma 06 - CineStill 800T</rdf:li>
+     <rdf:li xml:lang="x-default">Koma 08 - Velvet 400</rdf:li>
     </rdf:Alt>
    </crs:Name>
    <crs:ShortName>
     <rdf:Alt>
-     <rdf:li xml:lang="x-default">CineStill 800T</rdf:li>
+     <rdf:li xml:lang="x-default">Velvet 400</rdf:li>
     </rdf:Alt>
    </crs:ShortName>
    <crs:SortName>
     <rdf:Alt>
-     <rdf:li xml:lang="x-default">Koma 06</rdf:li>
+     <rdf:li xml:lang="x-default">Koma 08</rdf:li>
     </rdf:Alt>
    </crs:SortName>
    <crs:Group>
@@ -117,31 +117,31 @@
    </crs:Group>
    <crs:Description>
     <rdf:Alt>
-     <rdf:li xml:lang="x-default">Kodak Vision3 500T tungsten night film: cool cyan-teal shadows, warm amber highlights, rich crimson neon, clean warm skin.</rdf:li>
+     <rdf:li xml:lang="x-default">Airy pastel portrait print: softly lifted shadows, luminous creamy-peach skin, muted sage greens and powder blues.</rdf:li>
     </rdf:Alt>
    </crs:Description>
    <crs:ToneCurvePV2012>
     <rdf:Seq>
-     <rdf:li>0, 6</rdf:li>
-     <rdf:li>52, 48</rdf:li>
-     <rdf:li>128, 129</rdf:li>
-     <rdf:li>204, 207</rdf:li>
+     <rdf:li>0, 9</rdf:li>
+     <rdf:li>54, 54</rdf:li>
+     <rdf:li>128, 131</rdf:li>
+     <rdf:li>204, 208</rdf:li>
      <rdf:li>255, 250</rdf:li>
     </rdf:Seq>
    </crs:ToneCurvePV2012>
    <crs:ToneCurvePV2012Red>
     <rdf:Seq>
-     <rdf:li>0, 0</rdf:li>
-     <rdf:li>58, 56</rdf:li>
+     <rdf:li>0, 2</rdf:li>
+     <rdf:li>58, 59</rdf:li>
      <rdf:li>130, 131</rdf:li>
-     <rdf:li>210, 213</rdf:li>
+     <rdf:li>210, 212</rdf:li>
      <rdf:li>255, 255</rdf:li>
     </rdf:Seq>
    </crs:ToneCurvePV2012Red>
    <crs:ToneCurvePV2012Green>
     <rdf:Seq>
      <rdf:li>0, 2</rdf:li>
-     <rdf:li>58, 59</rdf:li>
+     <rdf:li>58, 58</rdf:li>
      <rdf:li>130, 130</rdf:li>
      <rdf:li>210, 210</rdf:li>
      <rdf:li>255, 254</rdf:li>
@@ -149,11 +149,11 @@
    </crs:ToneCurvePV2012Green>
    <crs:ToneCurvePV2012Blue>
     <rdf:Seq>
-     <rdf:li>0, 7</rdf:li>
-     <rdf:li>58, 63</rdf:li>
+     <rdf:li>0, 3</rdf:li>
+     <rdf:li>58, 58</rdf:li>
      <rdf:li>130, 129</rdf:li>
-     <rdf:li>210, 206</rdf:li>
-     <rdf:li>255, 248</rdf:li>
+     <rdf:li>210, 207</rdf:li>
+     <rdf:li>255, 249</rdf:li>
     </rdf:Seq>
    </crs:ToneCurvePV2012Blue>
   </rdf:Description>

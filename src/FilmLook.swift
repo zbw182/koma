@@ -9,11 +9,11 @@ enum FilmPreset: String, CaseIterable, Identifiable {
     case cinema90s = "cinema90s"
     case kowloonRed = "kowloonRed"
     case tokyoTunnel = "tokyoTunnel"
-    case eternaJade = "eternaJade"
-    case classicChrome = "classicChrome"
-    case cinestill800T = "cinestill800T"
-    case kodakGold = "kodakGold"
-    case portra = "portra"
+    case jadeCinema = "jadeCinema"
+    case editorialSlide = "editorialSlide"
+    case tungsten800 = "tungsten800"
+    case sunburstGold = "sunburstGold"
+    case velvet400 = "velvet400"
     case sumiBW = "sumiBW"
     case custom = "custom"
 
@@ -25,11 +25,11 @@ enum FilmPreset: String, CaseIterable, Identifiable {
         case .cinema90s: return "90s Cinema"
         case .kowloonRed: return "Kowloon Red"
         case .tokyoTunnel: return "Tokyo Night"
-        case .eternaJade: return "Eterna Jade"
-        case .classicChrome: return "Classic Chrome"
-        case .cinestill800T: return "CineStill 800T"
-        case .kodakGold: return "Kodak Gold"
-        case .portra: return "Portra 400"
+        case .jadeCinema: return "Jade Cinema"
+        case .editorialSlide: return "Editorial Slide"
+        case .tungsten800: return "Tungsten 800"
+        case .sunburstGold: return "Sunburst Gold"
+        case .velvet400: return "Velvet 400"
         case .sumiBW: return "Sumi B&W"
         case .custom: return "Custom .cube"
         }
@@ -143,8 +143,8 @@ enum FilmLook {
         switch settings.preset {
         case .none: return nil
         case .custom: return loadCube(path: settings.customCubePath)
-        case .cinema90s, .kowloonRed, .tokyoTunnel, .eternaJade,
-             .classicChrome, .cinestill800T, .kodakGold, .portra, .sumiBW:
+        case .cinema90s, .kowloonRed, .tokyoTunnel, .jadeCinema,
+             .editorialSlide, .tungsten800, .sunburstGold, .velvet400, .sumiBW:
             lock.lock()
             if let c = builtinCache[settings.preset] { lock.unlock(); return c }
             lock.unlock()
@@ -214,15 +214,15 @@ enum FilmLook {
                     let rIn = Float(ri) / Float(dim - 1)
                     let (r, g, b): (Float, Float, Float)
                     switch preset {
-                    case .cinema90s:     (r, g, b) = evalCinema90s(rIn, gIn, bIn)
-                    case .kowloonRed:    (r, g, b) = evalKowloonRed(rIn, gIn, bIn)
-                    case .tokyoTunnel:   (r, g, b) = evalTokyoTunnel(rIn, gIn, bIn)
-                    case .eternaJade:    (r, g, b) = evalEternaJade(rIn, gIn, bIn)
-                    case .classicChrome: (r, g, b) = evalClassicChrome(rIn, gIn, bIn)
-                    case .cinestill800T: (r, g, b) = evalCineStill800T(rIn, gIn, bIn)
-                    case .kodakGold:     (r, g, b) = evalKodakGold(rIn, gIn, bIn)
-                    case .portra:        (r, g, b) = evalPortra(rIn, gIn, bIn)
-                    case .sumiBW:        (r, g, b) = evalSumiBW(rIn, gIn, bIn)
+                    case .cinema90s:      (r, g, b) = evalCinema90s(rIn, gIn, bIn)
+                    case .kowloonRed:     (r, g, b) = evalKowloonRed(rIn, gIn, bIn)
+                    case .tokyoTunnel:    (r, g, b) = evalTokyoTunnel(rIn, gIn, bIn)
+                    case .jadeCinema:     (r, g, b) = evalJadeCinema(rIn, gIn, bIn)
+                    case .editorialSlide: (r, g, b) = evalEditorialSlide(rIn, gIn, bIn)
+                    case .tungsten800:    (r, g, b) = evalTungsten800(rIn, gIn, bIn)
+                    case .sunburstGold:   (r, g, b) = evalSunburstGold(rIn, gIn, bIn)
+                    case .velvet400:      (r, g, b) = evalVelvet400(rIn, gIn, bIn)
+                    case .sumiBW:         (r, g, b) = evalSumiBW(rIn, gIn, bIn)
                     default:             (r, g, b) = (rIn, gIn, bIn)
                     }
                     floats[idx] = clamp01(r)
@@ -266,7 +266,7 @@ enum FilmLook {
         )
     }
 
-    /// 1. 90s Cinema (curtain portrait look — Kodak 2383 / Fuji Superia):
+    /// 1. 90s Cinema (classic 35mm cinema print look):
     /// Bold cool teal-sage shadows, velvety matte black floor, warm tungsten-ivory highlights, clean golden-peach skin.
     private static func evalCinema90s(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
         var (r, g, b) = applyToneCurve(r0, g0, b0, floor: 0.048, ceiling: 0.925,
@@ -291,14 +291,14 @@ enum FilmLook {
         let neutral = 1.0 - 0.48 * smoothstep(0.25, 0.78, s)
         let hiBScale: Float = 1.0 - 0.65 * skin
 
-        // Unmistakable Kodak 2383 teal-sage shadows + creamy warm-ivory highlights (skin shielded!)
+        // Unmistakable teal-sage shadows + creamy warm-ivory highlights (skin shielded!)
         r += -0.046 * shW * neutral + 0.028 * hiW
         g +=  0.032 * shW * neutral + 0.016 * hiW
         b +=  0.038 * shW * neutral - 0.098 * hiW * hiBScale
         return (r, g, b)
     }
 
-    /// 2. Kowloon Red (red sign & forest scarf portrait — warm Vision3 500T / Kodak Gold print):
+    /// 2. Kowloon Red (warm tungsten cinema print):
     /// Velvety warm espresso shadows, rich brick-vermilion reds, deep forest greens, glowing porcelain-peach skin.
     private static func evalKowloonRed(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
         var (r, g, b) = applyToneCurve(r0, g0, b0, floor: 0.052, ceiling: 0.930,
@@ -329,7 +329,7 @@ enum FilmLook {
         return (r, g, b)
     }
 
-    /// 3. Tokyo Night (tunnel crane-yukata portrait — Fuji Natura 1600 / Superia 400):
+    /// 3. Tokyo Night (high-speed night negative look):
     /// Crisp high-contrast cool indigo-slate shadows, bright ivory-peach skin, vivid natural ruby-red lips & neon accents.
     private static func evalTokyoTunnel(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
         var (r, g, b) = applyToneCurve(r0, g0, b0, floor: 0.040, ceiling: 0.945,
@@ -360,9 +360,9 @@ enum FilmLook {
         return (r, g, b)
     }
 
-    /// 4. Eterna Jade (green corridor portrait — Wong Kar-wai / Fuji Eterna 500T pushed on 2383):
+    /// 4. Jade Cinema (pushed emerald-tungsten cinema look):
     /// Unmistakable mossy jade-emerald ambient shadows and warm golden-ochre highlights with strict skin protection.
-    private static func evalEternaJade(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
+    private static func evalJadeCinema(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
         var (r, g, b) = applyToneCurve(r0, g0, b0, floor: 0.044, ceiling: 0.915,
                                        contrast: 0.076, knee: 0.66, shoulderSlope: 0.74, lumaBlend: 0.70)
         var (h, s, v) = rgbToHsv(clamp01(r), clamp01(g), clamp01(b))
@@ -384,16 +384,16 @@ enum FilmLook {
         let neutral = 1.0 - 0.42 * smoothstep(0.28, 0.80, s)
         let hiBScale: Float = 1.0 - 0.70 * skin
 
-        // Pronounced Wong Kar-wai jade-emerald wash in shadows/mid-shadows + golden tungsten highlights, clean faces!
+        // Pronounced jade-emerald wash in shadows/mid-shadows + golden tungsten highlights, clean faces!
         r += -0.068 * shW * neutral + 0.034 * hiW
         g +=  0.056 * shW * neutral + 0.022 * hiW
         b +=  0.036 * shW * neutral - 0.118 * hiW * hiBScale
         return (r, g, b)
     }
 
-    /// 5. Classic Chrome (Fujifilm Classic Chrome editorial documentary):
+    /// 5. Editorial Slide (muted documentary reversal look):
     /// Deep subtractive color density, muted olive-sage greens, cool steel shadows, crisp punchy contrast & clean skin.
-    private static func evalClassicChrome(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
+    private static func evalEditorialSlide(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
         var (r, g, b) = applyToneCurve(r0, g0, b0, floor: 0.024, ceiling: 0.955,
                                        contrast: 0.088, knee: 0.72, shoulderSlope: 0.78, lumaBlend: 0.78)
         var (h, s, v) = rgbToHsv(clamp01(r), clamp01(g), clamp01(b))
@@ -404,7 +404,7 @@ enum FilmLook {
         let wGreen = hueWeight(h, center: 122, width: 52)
         let wBlue = hueWeight(h, center: 215, width: 52)
 
-        // Signature Classic Chrome: muted desaturated greens/yellows, steel-cyan blues, deep rich earthy reds
+        // Signature editorial reversal look: muted desaturated greens/yellows, steel-cyan blues, deep rich earthy reds
         let satScale: Float = (0.78 - 0.06 * wRed - 0.22 * wYellow - 0.34 * wGreen - 0.24 * wBlue) * (1.0 - skin) + 0.94 * skin
         s = clamp01(s * satScale)
         h += 5.0 * wRed - 1.2 * skin - 10.0 * wBlue - 8.0 * wGreen
@@ -425,9 +425,9 @@ enum FilmLook {
         return (r, g, b)
     }
 
-    /// 6. CineStill 800T (Kodak Vision3 500T remjet-removed tungsten night film):
+    /// 6. Tungsten 800 (high-speed tungsten night cinema look):
     /// Electric cyan-teal shadows & tungsten blues, glowing incandescent amber highlights, rich crimson neon, warm skin.
-    private static func evalCineStill800T(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
+    private static func evalTungsten800(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
         var (r, g, b) = applyToneCurve(r0, g0, b0, floor: 0.036, ceiling: 0.945,
                                        contrast: 0.078, knee: 0.68, shoulderSlope: 0.76, lumaBlend: 0.72)
         var (h, s, v) = rgbToHsv(clamp01(r), clamp01(g), clamp01(b))
@@ -457,9 +457,9 @@ enum FilmLook {
         return (r, g, b)
     }
 
-    /// 7. Kodak Gold (Kodak Gold 200 sun-drenched warm consumer print film):
+    /// 7. Sunburst Gold (sun-drenched warm daylight print look):
     /// Rich golden-honey highlights, warm amber-olive shadows, lush nostalgic reds & yellows, glowing sun-kissed skin.
-    private static func evalKodakGold(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
+    private static func evalSunburstGold(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
         var (r, g, b) = applyToneCurve(r0, g0, b0, floor: 0.038, ceiling: 0.940,
                                        contrast: 0.064, knee: 0.70, shoulderSlope: 0.78, lumaBlend: 0.74)
         var (h, s, v) = rgbToHsv(clamp01(r), clamp01(g), clamp01(b))
@@ -488,9 +488,9 @@ enum FilmLook {
         return (r, g, b)
     }
 
-    /// 8. Portra 400 (Kodak Portra 400 overexposed wedding/portrait print):
+    /// 8. Velvet 400 (airy pastel portrait print look):
     /// Airy lifted pastel shadows, luminous creamy-peach skin, muted pastel sage greens & soft powder blues.
-    private static func evalPortra(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
+    private static func evalVelvet400(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
         var (r, g, b) = applyToneCurve(r0, g0, b0, floor: 0.056, ceiling: 0.960,
                                        contrast: 0.036, knee: 0.72, shoulderSlope: 0.80, lumaBlend: 0.78)
         var (h, s, v) = rgbToHsv(clamp01(r), clamp01(g), clamp01(b))
@@ -503,7 +503,7 @@ enum FilmLook {
         let satScale: Float = (0.86 - 0.24 * wGreen - 0.20 * wBlue - 0.12 * wYellow) * (1.0 - skin) + 0.98 * skin
         s = clamp01(s * satScale)
         h += 8.0 * wGreen - 8.0 * wBlue - 1.2 * skin
-        // Signature Portra brightness lift on faces & airy pastel midtones
+        // Signature airy brightness lift on faces & pastel midtones
         v = clamp01(v * (1.0 + 0.062 * skin + 0.03 * (1 - yPre)))
         (r, g, b) = hsvToRgb(h, s, v)
 
@@ -517,7 +517,7 @@ enum FilmLook {
         return (r, g, b)
     }
 
-    /// 9. Sumi B&W (Kodak Tri-X 400 / Fujifilm Acros 100 monochrome):
+    /// 9. Sumi B&W (classic silver-gelatin monochrome):
     /// Warm-red-weighted channel mix for smooth luminous skin, punchy film S-curve, velvety matte blacks & selenium tint.
     private static func evalSumiBW(_ r0: Float, _ g0: Float, _ b0: Float) -> (Float, Float, Float) {
         let mono = 0.38 * r0 + 0.54 * g0 + 0.08 * b0
@@ -548,9 +548,9 @@ enum FilmLook {
                 bloomFilter.setValue(12.0 * scale, forKey: kCIInputRadiusKey)
                 bloomFilter.setValue(0.60 * settings.bloom, forKey: kCIInputIntensityKey)
                 if var bloomed = bloomFilter.outputImage?.cropped(to: extent) {
-                    // Add subtle warm crimson-amber halation glow on CineStill/Cinema/Kowloon stocks
+                    // Add subtle warm crimson-amber halation glow on Tungsten/Cinema/Kowloon stocks
                     if settings.preset != .sumiBW, let halation = CIFilter(name: "CIColorMatrix") {
-                        let warmMix = (settings.preset == .cinestill800T ? 0.14 : 0.06) * settings.bloom
+                        let warmMix = (settings.preset == .tungsten800 ? 0.14 : 0.06) * settings.bloom
                         halation.setValue(bloomed, forKey: kCIInputImageKey)
                         halation.setValue(CIVector(x: 1.0 + warmMix, y: 0, z: 0, w: 0), forKey: "inputRVector")
                         halation.setValue(CIVector(x: 0, y: 1.0 - warmMix * 0.20, z: 0, w: 0), forKey: "inputGVector")

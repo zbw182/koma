@@ -97,12 +97,12 @@
    crs:PostCropVignetteFeather="+75">
    <crs:Name>
     <rdf:Alt>
-     <rdf:li xml:lang="x-default">Koma 05 - Classic Chrome</rdf:li>
+     <rdf:li xml:lang="x-default">Koma 05 - Editorial Slide</rdf:li>
     </rdf:Alt>
    </crs:Name>
    <crs:ShortName>
     <rdf:Alt>
-     <rdf:li xml:lang="x-default">Classic Chrome</rdf:li>
+     <rdf:li xml:lang="x-default">Editorial Slide</rdf:li>
     </rdf:Alt>
    </crs:ShortName>
    <crs:SortName>
@@ -117,7 +117,7 @@
    </crs:Group>
    <crs:Description>
     <rdf:Alt>
-     <rdf:li xml:lang="x-default">Fujifilm Classic Chrome editorial documentary: deep subtractive density, muted sage greens, cool steel shadows, crisp skin.</rdf:li>
+     <rdf:li xml:lang="x-default">Editorial documentary reversal look: deep subtractive density, muted sage greens, cool steel shadows, crisp skin.</rdf:li>
     </rdf:Alt>
    </crs:Description>
    <crs:ToneCurvePV2012>

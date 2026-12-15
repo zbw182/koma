@@ -10,3 +10,6 @@ The Apple Silicon build includes **libjpeg-turbo** 3.2.1 (https://libjpeg-turbo.
 camera's embedded JPEG on several cores at once. It is covered by the IJG License, the Modified (3-clause) BSD License
 and the zlib License; the full text is in `vendor/libjpeg-turbo/LICENSE.md` and `vendor/libjpeg-turbo/README.ijg`.
 This software is based in part on the work of the Independent JPEG Group.
+
+Face detection and people clustering run 100% on-device using Apple's built-in **Vision** framework (no third-party
+machine learning model weights are bundled).

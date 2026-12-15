@@ -639,13 +639,13 @@ private struct FilmLookControls: View {
             }
             HStack(spacing: 5) {
                 presetChip(.tokyoTunnel)
-                presetChip(.eternaJade)
-                presetChip(.classicChrome)
+                presetChip(.jadeCinema)
+                presetChip(.editorialSlide)
             }
             HStack(spacing: 5) {
-                presetChip(.cinestill800T)
-                presetChip(.kodakGold)
-                presetChip(.portra)
+                presetChip(.tungsten800)
+                presetChip(.sunburstGold)
+                presetChip(.velvet400)
             }
             HStack(spacing: 5) {
                 presetChip(.sumiBW)

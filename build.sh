@@ -27,10 +27,15 @@ else
 fi
 cp app/Info.plist "$APP/Contents/"
 cp app/AppIcon.icns "$APP/Contents/Resources/"
-if [[ -d "vendor/face-model/ArcFaceR50.mlmodelc" ]]; then
-  cp -R "vendor/face-model/ArcFaceR50.mlmodelc" "$APP/Contents/Resources/"
-elif [[ -d "vendor/face-model/MobileFaceNet.mlmodelc" ]]; then
-  cp -R "vendor/face-model/MobileFaceNet.mlmodelc" "$APP/Contents/Resources/"
+
+# Bundle license and third-party attribution notices inside the app bundle.
+mkdir -p "$APP/Contents/Resources/Licenses"
+cp LICENSE THIRD-PARTY.md "$APP/Contents/Resources/Licenses/"
+if [[ -f "$TJ/LICENSE.md" ]]; then
+  cp "$TJ/LICENSE.md" "$APP/Contents/Resources/Licenses/libjpeg-turbo-LICENSE.md"
+fi
+if [[ -f "$TJ/README.ijg" ]]; then
+  cp "$TJ/README.ijg" "$APP/Contents/Resources/Licenses/libjpeg-turbo-README.ijg"
 fi
 
 # Bundle exiftool (Phil Harvey); it runs on the perl that ships with macOS.
