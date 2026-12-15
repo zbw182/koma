@@ -1,5 +1,6 @@
 build/
 dist/
+windows/target/
 AGENTS.md
 *.snelkeus
 *.pitpick

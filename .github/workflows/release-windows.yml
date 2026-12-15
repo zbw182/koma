@@ -1,0 +1,37 @@
+name: Release Windows
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Koma.exe (release)
+        working-directory: windows
+        run: cargo build --release
+
+      - name: Package Koma-Windows.zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/Koma-Windows/Licenses | Out-Null
+          Copy-Item windows/target/release/Koma.exe dist/Koma-Windows/
+          Copy-Item LICENSE, THIRD-PARTY.md dist/Koma-Windows/Licenses/
+          Compress-Archive -Path dist/Koma-Windows/* -DestinationPath dist/Koma-Windows.zip -Force
+
+      - name: Upload to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Koma-Windows.zip
