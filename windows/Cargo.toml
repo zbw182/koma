@@ -1,6 +1,6 @@
 [package]
 name = "koma-win"
-version = "1.0.0"
+version = "1.2.0"
 edition = "2021"
 description = "Koma (コマ) — Fast RAW photo culling and film look preview for Windows"
 license = "MIT"
