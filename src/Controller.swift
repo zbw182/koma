@@ -3,11 +3,123 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Prominent floating completion toast over the photo canvas so finishing a copy/export is unmistakable,
+/// even when the side panel is hidden.
+final class CopyToastView: NSView {
+    private let iconView = NSImageView()
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let detailLabel = NSTextField(labelWithString: "")
+    private let revealButton = NSButton(title: "Show in Finder", target: nil, action: nil)
+    private let closeButton = NSButton(title: "×", target: nil, action: nil)
+    private var destination: URL?
+    private var hideWork: DispatchWorkItem?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.cornerRadius = 12
+        layer?.borderWidth = 1.5
+        layer?.shadowColor = NSColor.black.cgColor
+        layer?.shadowOpacity = 0.28
+        layer?.shadowRadius = 14
+        layer?.shadowOffset = CGSize(width: 0, height: -4)
+
+        iconView.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 22, weight: .semibold)
+        titleLabel.font = NSFont.systemFont(ofSize: 13.5, weight: .bold)
+        titleLabel.textColor = .white
+        titleLabel.lineBreakMode = .byTruncatingTail
+
+        detailLabel.font = NSFont.systemFont(ofSize: 11.5, weight: .regular)
+        detailLabel.textColor = NSColor(white: 0.90, alpha: 1)
+        detailLabel.lineBreakMode = .byTruncatingMiddle
+
+        revealButton.bezelStyle = .rounded
+        revealButton.controlSize = .small
+        revealButton.font = NSFont.systemFont(ofSize: 11.5, weight: .semibold)
+        revealButton.target = self
+        revealButton.action = #selector(openInFinder)
+
+        closeButton.isBordered = false
+        closeButton.font = NSFont.systemFont(ofSize: 15, weight: .bold)
+        closeButton.contentTintColor = NSColor(white: 0.85, alpha: 1)
+        closeButton.target = self
+        closeButton.action = #selector(dismissNow)
+
+        for v in [iconView, titleLabel, detailLabel, revealButton, closeButton] as [NSView] { addSubview(v) }
+        isHidden = true
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func present(_ banner: CopyBanner) {
+        hideWork?.cancel()
+        destination = banner.destination
+        let bg = banner.hasErrors
+            ? NSColor(calibratedRed: 0.48, green: 0.24, blue: 0.05, alpha: 0.96)
+            : NSColor(calibratedRed: 0.08, green: 0.34, blue: 0.18, alpha: 0.96)
+        let border = banner.hasErrors
+            ? NSColor(calibratedRed: 0.96, green: 0.65, blue: 0.22, alpha: 0.95)
+            : NSColor(calibratedRed: 0.30, green: 0.82, blue: 0.46, alpha: 0.95)
+        layer?.backgroundColor = bg.cgColor
+        layer?.borderColor = border.cgColor
+        let sym = banner.hasErrors ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
+        iconView.image = NSImage(systemSymbolName: sym, accessibilityDescription: nil)
+        iconView.contentTintColor = border
+        titleLabel.stringValue = banner.title
+        let shortPath = (banner.destination.path as NSString).abbreviatingWithTildeInPath
+        detailLabel.stringValue = "\(banner.detail)  •  \(shortPath)"
+
+        alphaValue = 0
+        isHidden = false
+        superview?.needsLayout = true
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.22
+            animator().alphaValue = 1
+        }
+        if !banner.hasErrors {
+            let work = DispatchWorkItem { [weak self] in self?.dismissNow() }
+            hideWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10.0, execute: work)
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        let h = bounds.height, w = bounds.width
+        iconView.frame = CGRect(x: 14, y: (h - 26) / 2, width: 26, height: 26)
+        closeButton.frame = CGRect(x: w - 30, y: (h - 24) / 2, width: 22, height: 24)
+        revealButton.sizeToFit()
+        let bw = max(96, revealButton.frame.width + 8)
+        let bh = min(24, revealButton.frame.height)
+        revealButton.frame = CGRect(x: w - 34 - bw, y: (h - bh) / 2, width: bw, height: bh)
+        let textX: CGFloat = 48
+        let textW = max(80, revealButton.frame.minX - textX - 10)
+        titleLabel.frame = CGRect(x: textX, y: h / 2 + 1, width: textW, height: 19)
+        detailLabel.frame = CGRect(x: textX, y: h / 2 - 17, width: textW, height: 16)
+    }
+
+    @objc private func openInFinder() {
+        if let u = destination { NSWorkspace.shared.activateFileViewerSelecting([u]) }
+    }
+
+    @objc func dismissNow() {
+        hideWork?.cancel()
+        hideWork = nil
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.22
+            animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            self?.isHidden = true
+        })
+    }
+}
+
 final class MainView: NSView {
     let gridScroll = NSScrollView()
     let grid = GridView()
     let loupe = LoupeView()
     let compare = CompareView()
+    let copyToast = CopyToastView()
     var panel: NSView!
     var panelVisible = true { didSet { needsLayout = true } }
     let panelWidth: CGFloat = 360
@@ -28,6 +140,7 @@ final class MainView: NSView {
         compare.isHidden = true
         addSubview(compare)
         loupe.isHidden = true
+        addSubview(copyToast)
         registerForDraggedTypes([.fileURL])
         NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: gridScroll.contentView, queue: .main) { [weak self] _ in
             self?.grid.requestVisibleThumbs()
@@ -51,6 +164,9 @@ final class MainView: NSView {
         compare.frame = photoRect
         panel?.frame = CGRect(x: b.width - pw, y: 0, width: pw, height: b.height)
         panel?.isHidden = !panelVisible
+        let toastW = min(560, max(320, photoRect.width - 48))
+        let toastH: CGFloat = 58
+        copyToast.frame = CGRect(x: photoRect.midX - toastW / 2, y: photoRect.maxY - toastH - 18, width: toastW, height: toastH)
         grid.relayout()
         loupe.relayout()
         compare.relayout()
@@ -1028,8 +1144,8 @@ final class Controller: NSObject, NSWindowDelegate {
                 if metaFailed > 0 { msg += " Metadata failed for \(metaFailed)." }
                 self.session.message = msg
                 let title = res.errors.isEmpty && metaFailed == 0
-                    ? "Exported \(res.done.count) JPEG\(res.done.count == 1 ? "" : "s")"
-                    : "Export finished with errors"
+                    ? "Export Complete — \(res.done.count) JPEG\(res.done.count == 1 ? "" : "s")"
+                    : "Export Finished with Errors"
                 self.showCopyResult(title: title, detail: msg, dest: dest, hasErrors: !res.errors.isEmpty || metaFailed > 0)
             }
         }
@@ -1118,6 +1234,30 @@ final class Controller: NSObject, NSWindowDelegate {
 
     @objc private func pickVenue(_ item: NSMenuItem) {
         if let v = item.representedObject as? String { pad.set("location", v) }
+    }
+
+    func zoomInOrBigger() {
+        switch session.mode {
+        case .loupe: main.loupe.zoomIn()
+        case .compare: main.compare.zoomIn()
+        case .grid: changeThumbSize(32)
+        }
+    }
+
+    func zoomOutOrSmaller() {
+        switch session.mode {
+        case .loupe: main.loupe.zoomOut()
+        case .compare: main.compare.zoomOut()
+        case .grid: changeThumbSize(-32)
+        }
+    }
+
+    func zoomToFit() {
+        switch session.mode {
+        case .loupe: main.loupe.setZoom(false, at: nil)
+        case .compare: main.compare.setZoom(false, at: nil)
+        case .grid: break
+        }
     }
 
     func changeThumbSize(_ delta: CGFloat) {
@@ -1517,6 +1657,11 @@ final class Controller: NSObject, NSWindowDelegate {
             }
         }
         session.message = msg
+        let hasErr = ingestCancelled || r.diskFull || !r.errors.isEmpty
+        let title = hasErr
+            ? "Ingest Finished with Issues"
+            : "Ingest Complete — \(r.copied) photo\(r.copied == 1 ? "" : "s")"
+        showCopyResult(title: title, detail: msg, dest: dest, hasErrors: hasErr, showModal: false)
         updatePrefetch()
     }
 
@@ -1577,6 +1722,7 @@ final class Controller: NSObject, NSWindowDelegate {
         let values = pad.v
         let labels = values.labelNames
         let snapshot = photos.map { (tagged: $0.tagged, rating: $0.rating, label: $0.label, original: $0.originalFileName) }
+        let start = nowMs()
         session.busy = "Copying: 0 / \(photos.count)"
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             let res = FileOps.copy(photos, to: dest, name: { p, n in rename ? values.fileName(photo: p, seq: n) : nil },
@@ -1594,21 +1740,22 @@ final class Controller: NSObject, NSWindowDelegate {
                 }
                 metaFailed = ExifTool.shared.run(cmds).filter { !$0.ok }.count
             }
+            let secs = (nowMs() - start) / 1000
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
                 self.session.busy = nil
                 if withMetadata { self.pad.rememberVenue() }
-                var msg = "Copied \(res.copied.count) photos to \(dest.lastPathComponent)."
-                if !res.skipped.isEmpty { msg += " Skipped \(res.skipped.count) that were already there." }
+                var msg = "Copied \(res.copied.count) photo\(res.copied.count == 1 ? "" : "s") to \(dest.lastPathComponent) in \(String(format: "%.1f", secs)) s."
+                if !res.skipped.isEmpty { msg += " Skipped \(res.skipped.count) already there." }
                 if !res.errors.isEmpty { msg += " Errors: \(res.errors.prefix(3).joined(separator: "; "))" }
                 if metaFailed > 0 { msg += " Metadata failed for \(metaFailed)." }
                 self.session.message = msg
                 self.session.lastCopyFolder = dest
                 let title = !res.errors.isEmpty || metaFailed > 0
-                    ? "Copy finished with errors"
+                    ? "Copy Finished with Errors"
                     : (res.copied.isEmpty && !res.skipped.isEmpty
-                        ? "Already copied (\(res.skipped.count) skipped)"
-                        : "Copied \(res.copied.count) photo\(res.copied.count == 1 ? "" : "s")")
+                        ? "Already Copied (\(res.skipped.count) skipped)"
+                        : "Copy Complete — \(res.copied.count) photo\(res.copied.count == 1 ? "" : "s")")
                 self.showCopyResult(title: title, detail: msg, dest: dest, hasErrors: !res.errors.isEmpty || metaFailed > 0)
             }
         }
@@ -1618,14 +1765,29 @@ final class Controller: NSObject, NSWindowDelegate {
         if let u = session.lastCopyFolder { NSWorkspace.shared.activateFileViewerSelecting([u]) }
     }
 
-    /// Shows a clear completion sheet after copying/exporting photos, with a one-click "Show in Finder" button.
-    private func showCopyResult(title: String, detail: String, dest: URL, hasErrors: Bool) {
+    /// Shows unmistakable completion feedback after copying/exporting photos:
+    /// chime + floating canvas toast + persistent side-panel card + modal sheet with "Show in Finder".
+    private func showCopyResult(title: String, detail: String, dest: URL, hasErrors: Bool, showModal: Bool = true) {
+        let banner = CopyBanner(id: UUID(), title: title, detail: detail, destination: dest, hasErrors: hasErrors, finishedAt: Date())
+        session.lastCopyBanner = banner
         guard !Snapshot.active else { return }
+        main.copyToast.present(banner)
+        NSSound(named: NSSound.Name(hasErrors ? "Basso" : "Glass"))?.play()
+        if !NSApp.isActive {
+            NSApp.requestUserAttention(.informationalRequest)
+        }
+        guard showModal else { return }
         let alert = NSAlert()
         alert.alertStyle = hasErrors ? .warning : .informational
+        let sym = hasErrors ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
+        if let img = NSImage(systemSymbolName: sym, accessibilityDescription: nil) {
+            let cfg = NSImage.SymbolConfiguration(pointSize: 42, weight: .regular)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [hasErrors ? .systemOrange : NSColor(calibratedRed: 0.14, green: 0.62, blue: 0.30, alpha: 1)]))
+            alert.icon = img.withSymbolConfiguration(cfg) ?? img
+        }
         alert.messageText = title
-        alert.informativeText = detail + "\n\n" + (dest.path as NSString).abbreviatingWithTildeInPath
-        alert.addButton(withTitle: "OK")
+        alert.informativeText = detail + "\n\nFolder: " + (dest.path as NSString).abbreviatingWithTildeInPath
+        alert.addButton(withTitle: "Done")
         alert.addButton(withTitle: "Show in Finder")
         alert.beginSheetModal(for: window) { response in
             if response == .alertSecondButtonReturn {
@@ -1667,24 +1829,26 @@ final class Controller: NSObject, NSWindowDelegate {
             guard r == .OK, let dest = p.url, let self = self else { return }
             self.pad.copyRoot = dest.path
             self.writer.flush(wait: true)
+            let start = nowMs()
             self.session.busy = "Copying: 0 / \(photos.count)"
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 let res = FileOps.copy(photos, to: dest, name: { _, _ in nil },
                                        progress: { done in DispatchQueue.main.async { self?.session.busy = "Copying: \(done) / \(photos.count)" } },
                                        cancelled: { false })
+                let secs = (nowMs() - start) / 1000
                 DispatchQueue.main.async {
                     guard let self = self else { return }
                     self.session.busy = nil
-                    var msg = "Copied \(res.copied.count) photo\(res.copied.count == 1 ? "" : "s") to \(dest.lastPathComponent)."
-                    if !res.skipped.isEmpty { msg += " Skipped \(res.skipped.count) that were already there." }
+                    var msg = "Copied \(res.copied.count) photo\(res.copied.count == 1 ? "" : "s") to \(dest.lastPathComponent) in \(String(format: "%.1f", secs)) s."
+                    if !res.skipped.isEmpty { msg += " Skipped \(res.skipped.count) already there." }
                     if !res.errors.isEmpty { msg += " Errors: \(res.errors.prefix(3).joined(separator: "; "))" }
                     self.session.message = msg
                     self.session.lastCopyFolder = dest
                     let title = !res.errors.isEmpty
-                        ? "Copy finished with errors"
+                        ? "Copy Finished with Errors"
                         : (res.copied.isEmpty && !res.skipped.isEmpty
-                            ? "Already copied (\(res.skipped.count) skipped)"
-                            : "Copied \(res.copied.count) photo\(res.copied.count == 1 ? "" : "s")")
+                            ? "Already Copied (\(res.skipped.count) skipped)"
+                            : "Copy Complete — \(res.copied.count) photo\(res.copied.count == 1 ? "" : "s")")
                     self.showCopyResult(title: title, detail: msg, dest: dest, hasErrors: !res.errors.isEmpty)
                 }
             }

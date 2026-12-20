@@ -23,9 +23,12 @@ final class CompareView: NSView {
     private var panes: [Pane] = []
     private(set) var photos: [Photo] = []
     private(set) var active = 0
-    private(set) var zoomed = false
+    /// Continuous linked zoom multiplier relative to Fit (1.0 = Fit, > 1.0 = zoomed in up to 400% native pixels).
+    private(set) var zoomFactor: CGFloat = 1.0
+    var zoomed: Bool { zoomFactor > 1.001 }
     /// The same spot in every photo, as a fraction of the image (0.5, 0.5 is the middle).
     private var zoomCenter = CGPoint(x: 0.5, y: 0.5)
+    private let zoomBar = ZoomControlBar()
     private var dragStart: CGPoint?
     private var dragCenterStart = CGPoint.zero
     private var dragMoved = false
@@ -39,6 +42,13 @@ final class CompareView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.backgroundColor = Theme.washi.cgColor
+        zoomBar.onZoomOut = { [weak self] in self?.zoomOut(at: nil) }
+        zoomBar.onZoomIn = { [weak self] in self?.zoomIn(at: nil) }
+        zoomBar.onResetOr100 = { [weak self] in
+            guard let self = self else { return }
+            self.setZoom(!self.zoomed, at: nil)
+        }
+        addSubview(zoomBar)
     }
 
     /// Paper or ink, as the loupe (B).
@@ -49,6 +59,7 @@ final class CompareView: NSView {
         layer?.backgroundColor = (dark ? Theme.inkMat : Theme.washi).cgColor
         for pane in panes { style(pane) }
         CATransaction.commit()
+        zoomBar.applyTheme(dark: dark)
     }
 
     private func style(_ pane: Pane) {
@@ -69,7 +80,7 @@ final class CompareView: NSView {
     func show(_ ps: [Photo], active a: Int) {
         photos = ps
         active = max(0, min(ps.count - 1, a))
-        zoomed = false
+        zoomFactor = 1.0
         zoomCenter = CGPoint(x: 0.5, y: 0.5)
         panes.forEach { $0.clip.removeFromSuperlayer() }
         panes = ps.map { p in
@@ -89,7 +100,11 @@ final class CompareView: NSView {
             pane.clip.addSublayer(pane.image)
             pane.clip.addSublayer(pane.info)
             pane.clip.addSublayer(pane.frame)
-            layer?.addSublayer(pane.clip)
+            if let zLayer = zoomBar.layer {
+                layer?.insertSublayer(pane.clip, below: zLayer)
+            } else {
+                layer?.addSublayer(pane.clip)
+            }
             return pane
         }
         refresh()
@@ -142,13 +157,32 @@ final class CompareView: NSView {
         Orientation.swapsAxes(pane.orientation) ? CGSize(width: pane.fullSize.height, height: pane.fullSize.width) : pane.fullSize
     }
 
-    private func scale(_ pane: Pane) -> CGFloat {
-        if zoomed { return 1 / (window?.backingScaleFactor ?? 2) }
+    private func fitScale(_ pane: Pane) -> CGFloat {
         let d = displayed(pane)
         guard d.width > 0, d.height > 0 else { return 1 }
         let avail = CGRect(origin: .zero, size: pane.rect.size).insetBy(dx: 4, dy: 4)
         return min(avail.width / d.width, avail.height / d.height)
     }
+
+    private var pixel100Scale: CGFloat { 1 / (window?.backingScaleFactor ?? 2) }
+
+    private var activePane: Pane? { panes.indices.contains(active) ? panes[active] : panes.first }
+
+    private var factorFor100Percent: CGFloat {
+        guard let pane = activePane else { return 2.0 }
+        let fs = fitScale(pane)
+        guard fs > 0 else { return 2.0 }
+        return max(1.5, pixel100Scale / fs)
+    }
+
+    private var maxZoomFactor: CGFloat { max(8.0, factorFor100Percent * 4.0) }
+
+    var zoomPercent: Int {
+        guard let pane = activePane, pane.fullSize.width > 0 else { return 100 }
+        return max(1, Int((scale(pane) / pixel100Scale * 100).rounded()))
+    }
+
+    private func scale(_ pane: Pane) -> CGFloat { fitScale(pane) * zoomFactor }
 
     func relayout() {
         CATransaction.begin()
@@ -178,6 +212,10 @@ final class CompareView: NSView {
             pane.image.position = pos
             pane.image.setAffineTransform(CGAffineTransform(rotationAngle: Orientation.angle(pane.orientation)))
         }
+        let zSize = zoomBar.intrinsicContentSize
+        zoomBar.frame = CGRect(x: bounds.maxX - zSize.width - 14, y: 14, width: zSize.width, height: zSize.height)
+        zoomBar.isHidden = panes.isEmpty
+        zoomBar.update(label: zoomed ? "\(zoomPercent)%" : "Fit", canZoomOut: zoomed, canZoomIn: zoomFactor < maxZoomFactor - 0.02)
     }
 
     private static let timeFormatter: DateFormatter = {
@@ -219,26 +257,93 @@ final class CompareView: NSView {
 
     private func paneIndex(at p: CGPoint) -> Int? { panes.firstIndex { $0.rect.contains(p) } }
 
-    func setZoom(_ on: Bool, at viewPoint: CGPoint?) {
-        guard on != zoomed else { return }
-        if on, let pt = viewPoint, let i = paneIndex(at: pt) {
-            // the spot under the mouse, in that photo, becomes the spot shown in all of them
+    private var zoomStops: [CGFloat] {
+        let f100 = factorFor100Percent
+        let raw: [CGFloat] = [0.25, 0.35, 0.50, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0].map { $0 * f100 }
+        var stops: [CGFloat] = [1.0]
+        for s in raw where s > 1.08 && s <= maxZoomFactor + 0.01 {
+            if let last = stops.last, s / last < 1.15 { continue }
+            stops.append(s)
+        }
+        if let last = stops.last, maxZoomFactor / last > 1.18 { stops.append(maxZoomFactor) }
+        return stops
+    }
+
+    func zoomIn(at viewPoint: CGPoint? = nil) {
+        let next = zoomStops.first(where: { $0 > zoomFactor * 1.06 }) ?? min(maxZoomFactor, zoomFactor * 1.35)
+        setZoomFactor(next, at: viewPoint ?? mouseInView())
+    }
+
+    func zoomOut(at viewPoint: CGPoint? = nil) {
+        guard zoomed else { return }
+        let prev = zoomStops.last(where: { $0 < zoomFactor / 1.06 }) ?? 1.0
+        setZoomFactor(prev, at: viewPoint ?? mouseInView())
+    }
+
+    func setZoomFactor(_ target: CGFloat, at viewPoint: CGPoint?) {
+        let clamped: CGFloat = target <= 1.015 ? 1.0 : min(maxZoomFactor, target)
+        guard abs(clamped - zoomFactor) > 0.0005 else { return }
+        let wasZoomed = zoomed
+        if let pt = viewPoint, let i = paneIndex(at: pt) {
             let pane = panes[i]
             let s = scale(pane), d = displayed(pane)
             let dw = d.width * s, dh = d.height * s
             if dw > 0, dh > 0 {
                 let local = CGPoint(x: pt.x - pane.rect.minX, y: pt.y - pane.rect.minY)
-                let fit = CGRect(x: pane.rect.width / 2 - dw / 2, y: pane.rect.height / 2 - dh / 2, width: dw, height: dh)
-                if fit.contains(local) {
-                    zoomCenter = CGPoint(x: (local.x - fit.minX) / dw, y: (local.y - fit.minY) / dh)
+                let midX = pane.rect.width / 2, midY = pane.rect.height / 2
+                var oldX = midX, oldY = midY
+                if wasZoomed {
+                    oldX = midX + (0.5 - zoomCenter.x) * dw
+                    oldY = midY + (0.5 - zoomCenter.y) * dh
+                    oldX = dw > pane.rect.width ? min(max(oldX, pane.rect.width - dw / 2), dw / 2) : midX
+                    oldY = dh > pane.rect.height ? min(max(oldY, pane.rect.height - dh / 2), dh / 2) : midY
                 }
+                let u = CGPoint(
+                    x: min(1, max(0, (local.x - (oldX - dw / 2)) / dw)),
+                    y: min(1, max(0, (local.y - (oldY - dh / 2)) / dh))
+                )
+                zoomFactor = clamped
+                if zoomed {
+                    let ns = scale(pane), ndw = d.width * ns, ndh = d.height * ns
+                    if ndw > 0, ndh > 0 {
+                        zoomCenter = CGPoint(
+                            x: min(1, max(0, u.x - (local.x - midX) / ndw)),
+                            y: min(1, max(0, u.y - (local.y - midY) / ndh))
+                        )
+                    }
+                } else {
+                    zoomCenter = CGPoint(x: 0.5, y: 0.5)
+                }
+            } else {
+                zoomFactor = clamped
             }
-        } else if on {
-            zoomCenter = CGPoint(x: 0.5, y: 0.5)
+        } else {
+            zoomFactor = clamped
+            if !zoomed { zoomCenter = CGPoint(x: 0.5, y: 0.5) }
         }
-        zoomed = on
-        refresh()
-        controller?.zoomChanged()
+        if wasZoomed != zoomed {
+            refresh()
+            controller?.zoomChanged()
+        } else {
+            relayout()
+        }
+    }
+
+    func setZoom(_ on: Bool, at viewPoint: CGPoint?) {
+        setZoomFactor(on ? factorFor100Percent : 1.0, at: viewPoint)
+    }
+
+    override func magnify(with e: NSEvent) {
+        guard !panes.isEmpty else { return }
+        let pt = convert(e.locationInWindow, from: nil)
+        let mult = max(0.5, min(2.0, 1.0 + e.magnification))
+        setZoomFactor(zoomFactor * mult, at: pt)
+    }
+
+    override func smartMagnify(with e: NSEvent) {
+        guard !panes.isEmpty else { return }
+        let pt = convert(e.locationInWindow, from: nil)
+        setZoom(!zoomed, at: pt)
     }
 
     private func mouseInView() -> CGPoint? {
@@ -264,7 +369,7 @@ final class CompareView: NSView {
         let s = scale(pane), d = displayed(pane)
         let dw = d.width * s, dh = d.height * s
         guard dw > 0, dh > 0 else { return }
-        if abs(p.x - start.x) + abs(p.y - start.y) > 3 { dragMoved = true }
+        if abs(p.x - start.x) + abs(p.y - start.y) > 4 { dragMoved = true }
         zoomCenter = CGPoint(x: min(1, max(0, dragCenterStart.x - (p.x - start.x) / dw)),
                              y: min(1, max(0, dragCenterStart.y - (p.y - start.y) / dh)))
         relayout()
@@ -277,6 +382,13 @@ final class CompareView: NSView {
     }
 
     override func scrollWheel(with e: NSEvent) {
+        let mods = e.modifierFlags.intersection([.command, .option])
+        if !mods.isEmpty, !panes.isEmpty {
+            let pt = convert(e.locationInWindow, from: nil)
+            let delta = e.hasPreciseScrollingDeltas ? e.scrollingDeltaY * 0.012 : e.scrollingDeltaY * 0.12
+            if abs(delta) > 0.0005 { setZoomFactor(zoomFactor * exp(delta), at: pt) }
+            return
+        }
         guard zoomed, let pane = panes.indices.contains(active) ? panes[active] : nil else { return super.scrollWheel(with: e) }
         let s = scale(pane), d = displayed(pane)
         let dw = d.width * s, dh = d.height * s
@@ -302,6 +414,8 @@ final class CompareView: NSView {
             }
             switch e.charactersIgnoringModifiers?.lowercased() {
             case "z": setZoom(!zoomed, at: mouseInView()); return
+            case "+", "=": zoomIn(at: mouseInView()); return
+            case "-", "_": zoomOut(at: mouseInView()); return
             case "c": c.leaveCompare(toLoupe: false); return
             default: break
             }

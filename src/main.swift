@@ -19,8 +19,9 @@ extension Controller {
     @objc func menuMinRating(_ sender: NSMenuItem) { setMinRating(sender.tag) }
     @objc func menuClearFilters(_ sender: Any?) { clearFilters() }
     @objc func menuAutoAdvance(_ sender: Any?) { autoAdvance.toggle() }
-    @objc func menuBigger(_ sender: Any?) { changeThumbSize(32) }
-    @objc func menuSmaller(_ sender: Any?) { changeThumbSize(-32) }
+    @objc func menuBigger(_ sender: Any?) { zoomInOrBigger() }
+    @objc func menuSmaller(_ sender: Any?) { zoomOutOrSmaller() }
+    @objc func menuZoomFit(_ sender: Any?) { zoomToFit() }
     @objc func menuPanel(_ sender: Any?) { togglePanel() }
     @objc func menuGridLoupe(_ sender: Any?) { setMode(session.mode == .grid ? .loupe : .grid) }
     @objc func menuNewJob(_ sender: Any?) { pad.newJob() }
@@ -91,12 +92,13 @@ enum Menus {
         view.addItem(item("Film Look Preview (L)", #selector(Controller.menuToggleFilmLook(_:)), "", c))
         view.addItem(item("Dark Loupe Background (B)", #selector(Controller.menuToggleDarkLoupe(_:)), "", c))
         view.addItem(.separator())
-        view.addItem(item("Larger Thumbnails", #selector(Controller.menuBigger(_:)), "+", c))
-        let eq = item("Larger Thumbnails", #selector(Controller.menuBigger(_:)), "=", c)
+        view.addItem(item("Zoom In / Larger Thumbnails", #selector(Controller.menuBigger(_:)), "+", c))
+        let eq = item("Zoom In / Larger Thumbnails", #selector(Controller.menuBigger(_:)), "=", c)
         eq.isHidden = true
         eq.allowsKeyEquivalentWhenHidden = true
         view.addItem(eq)
-        view.addItem(item("Smaller Thumbnails", #selector(Controller.menuSmaller(_:)), "-", c))
+        view.addItem(item("Zoom Out / Smaller Thumbnails", #selector(Controller.menuSmaller(_:)), "-", c))
+        view.addItem(item("Zoom to Fit", #selector(Controller.menuZoomFit(_:)), "0", c))
         view.addItem(item("Show or Hide Panel (⇥)", #selector(Controller.menuPanel(_:)), "", c))
         view.addItem(item("Simple Side Panel", #selector(Controller.menuToggleSimplePanel(_:)), "p", c, [.command, .shift]))
         view.addItem(.separator())

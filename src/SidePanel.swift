@@ -383,7 +383,62 @@ struct SidePanel: View {
                 }
                 if session.lastCopyFolder != nil { Button("Show in Finder") { controller.revealLastCopy() } }
             }
+            if let done = session.lastCopyBanner {
+                copyCompleteCard(done)
+            }
         }
+    }
+
+    private static let doneTimeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.timeStyle = .medium
+        f.dateStyle = .none
+        return f
+    }()
+
+    private func copyCompleteCard(_ b: CopyBanner) -> some View {
+        let accent = b.hasErrors ? Color.orange : Color(red: 0.14, green: 0.56, blue: 0.28)
+        let bg = b.hasErrors ? Color.orange.opacity(0.10) : Color(red: 0.14, green: 0.56, blue: 0.28).opacity(0.11)
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Image(systemName: b.hasErrors ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(accent)
+                Text(b.title)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Theme.sumiC)
+                Spacer(minLength: 4)
+                Text(Self.doneTimeFormatter.string(from: b.finishedAt))
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                Image(systemName: "xmark")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .padding(3)
+                    .contentShape(Rectangle())
+                    .onTapGesture { session.lastCopyBanner = nil }
+            }
+            Text(b.detail)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.sumiSoftC)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Text(short(b.destination.path))
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 4)
+                Button("Show in Finder") {
+                    NSWorkspace.shared.activateFileViewerSelecting([b.destination])
+                }
+                .font(.system(size: 11))
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 6).fill(bg))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(accent.opacity(0.45), lineWidth: 1.2))
     }
 
     private func templateRow(_ label: String, _ text: Binding<String>) -> some View {
@@ -546,6 +601,7 @@ private struct KeysSection: View {
                 Text("T tag  ·  1-5 stars  ·  0 no stars  ·  ⌘Z undo")
                 Text("6 red  ·  7 yellow  ·  8 green  ·  9 blue")
                 Text("↩ or double-click: loupe  ·  esc: back")
+                Text("pinch, +/−, ⌘+/⌘−: incremental zoom  ·  ⌘0: fit")
                 Text("space, Z or click: 100%  ·  drag: pan")
                 Text("← → browse  ·  ⌘T tagged only  ·  ⌥⌘1-5 stars")
                 Text("shift- or ⌘-click, ⌘A: select several")

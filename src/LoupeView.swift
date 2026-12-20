@@ -22,6 +22,8 @@ final class LoupeView: NSView {
     private let exifLayer = CATextLayer()
     /// Focus peaking / clipping, a sublayer of the image so it turns and zooms with it.
     private let overlayLayer = CALayer()
+    /// Touch-friendly incremental zoom pill (−  Fit/100%  +) in the top-left corner.
+    private let zoomBar = ZoomControlBar()
     private var currentImage: CGImage?
     private var rawContents: Any?
     private var currentAdobeRGB = false
@@ -37,7 +39,9 @@ final class LoupeView: NSView {
     private(set) var photoID: Int?
     private var orientation = 1
     private var fullSize = CGSize.zero
-    private(set) var zoomed = false
+    /// Continuous zoom multiplier relative to Fit (1.0 = Fit, > 1.0 = zoomed in up to 400% native pixels).
+    private(set) var zoomFactor: CGFloat = 1.0
+    var zoomed: Bool { zoomFactor > 1.001 }
     private var zoomCenter = CGPoint(x: 0.5, y: 0.5)
     private var dragStart: CGPoint?
     private var dragMoved = false
@@ -86,6 +90,13 @@ final class LoupeView: NSView {
         checkLayer.lineCap = .round
         checkLayer.lineJoin = .round
         labelLayer.cornerRadius = 4
+        zoomBar.onZoomOut = { [weak self] in self?.zoomOut(at: nil) }
+        zoomBar.onZoomIn = { [weak self] in self?.zoomIn(at: nil) }
+        zoomBar.onResetOr100 = { [weak self] in
+            guard let self = self else { return }
+            self.setZoom(!self.zoomed, at: nil)
+        }
+        addSubview(zoomBar)
         applyTheme()
     }
 
@@ -112,6 +123,7 @@ final class LoupeView: NSView {
         imageLayer.shadowRadius = 14
         imageLayer.shadowOffset = CGSize(width: 0, height: -4)
         CATransaction.commit()
+        zoomBar.applyTheme(dark: dark)
         relayout()
         updateInfo()
     }
@@ -265,12 +277,31 @@ final class LoupeView: NSView {
         return CGRect(x: bounds.minX + margin, y: bounds.minY + bottom, width: max(20, bounds.width - margin * 2), height: h)
     }
 
-    private var pointsPerPixel: CGFloat {
-        if zoomed { return 1 / (window?.backingScaleFactor ?? 2) }
+    private var fitScale: CGFloat {
         let d = displayedPixelSize
         guard d.width > 0, d.height > 0 else { return 1 }
         let avail = fitArea
         return min(avail.width / d.width, avail.height / d.height)
+    }
+
+    private var pixel100Scale: CGFloat { 1 / (window?.backingScaleFactor ?? 2) }
+
+    /// The zoomFactor that displays the photo at exact 100% (1:1 screen pixels).
+    private var factorFor100Percent: CGFloat {
+        let fs = fitScale
+        guard fs > 0 else { return 2.0 }
+        return max(1.5, pixel100Scale / fs)
+    }
+
+    /// Maximum zoom allows up to 400% native pixels (or at least 8x fit).
+    private var maxZoomFactor: CGFloat { max(8.0, factorFor100Percent * 4.0) }
+
+    private var pointsPerPixel: CGFloat { fitScale * zoomFactor }
+
+    /// Current magnification expressed as true pixel percentage (e.g. 50%, 100%, 200%).
+    var zoomPercent: Int {
+        guard fullSize.width > 0 else { return 100 }
+        return max(1, Int((pointsPerPixel / pixel100Scale * 100).rounded()))
     }
 
     /// Where the image sits in fit view (for clicks).
@@ -278,7 +309,7 @@ final class LoupeView: NSView {
         let d = displayedPixelSize
         guard d.width > 0 else { return .zero }
         let avail = fitArea
-        let s = min(avail.width / d.width, avail.height / d.height)
+        let s = fitScale
         let w = d.width * s, h = d.height * s
         return CGRect(x: avail.midX - w / 2, y: avail.midY - h / 2, width: w, height: h)
     }
@@ -337,6 +368,9 @@ final class LoupeView: NSView {
         starsLayer.frame = CGRect(x: b.maxX - 230, y: 8, width: 200, height: 24)
         labelLayer.frame = CGRect(x: b.maxX - 26, y: 12, width: 14, height: 14)
         hintLayer.frame = CGRect(x: 0, y: b.midY - 10, width: b.width, height: 22)
+        let zSize = zoomBar.intrinsicContentSize
+        zoomBar.frame = CGRect(x: 16, y: b.maxY - zSize.height - 16, width: zSize.width, height: zSize.height)
+        zoomBar.isHidden = fullSize.width <= 0 || imageLayer.contents == nil
     }
 
     func updateInfo() {
@@ -357,7 +391,8 @@ final class LoupeView: NSView {
         exifLayer.string = c.pad.showInfo ? (c.cameraSummary(for: p) ?? "") : ""
         let when = ExifDate.displayFormatter.string(from: p.captureDate)
         var info = "\(c.session.currentIndex + 1) / \(c.session.visible.count)     \(p.name)     \(when)"
-        if zoomed { info += "     100%" }
+        if zoomed { info += "     \(zoomPercent)%" }
+        zoomBar.update(label: zoomed ? "\(zoomPercent)%" : "Fit", canZoomOut: zoomed, canZoomIn: zoomFactor < maxZoomFactor - 0.02)
         if c.pad.filmSettings.isActive {
             let fs = c.pad.filmSettings
             let tag = fs.preset == .custom && !fs.customCubePath.isEmpty
@@ -385,31 +420,101 @@ final class LoupeView: NSView {
         }
     }
 
-    // MARK: zoom
+    // MARK: zoom (incremental, pinch-to-zoom, and 100% toggle)
 
-    func setZoom(_ on: Bool, at viewPoint: CGPoint?) {
-        guard on != zoomed else { return }
-        if on {
-            let fr = fitRect
-            let pt = viewPoint ?? CGPoint(x: bounds.midX, y: bounds.midY)
-            var u = CGPoint(x: 0.5, y: 0.5)
-            if fr.width > 0, fr.contains(pt) {
-                u = CGPoint(x: (pt.x - fr.minX) / fr.width, y: (pt.y - fr.minY) / fr.height)
+    /// Ordered incremental zoom stops from Fit up to 400% native pixels.
+    private var zoomStops: [CGFloat] {
+        let f100 = factorFor100Percent
+        let raw: [CGFloat] = [0.25, 0.35, 0.50, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0].map { $0 * f100 }
+        var stops: [CGFloat] = [1.0]
+        for s in raw where s > 1.08 && s <= maxZoomFactor + 0.01 {
+            if let last = stops.last, s / last < 1.15 { continue }
+            stops.append(s)
+        }
+        if let last = stops.last, maxZoomFactor / last > 1.18 {
+            stops.append(maxZoomFactor)
+        }
+        return stops
+    }
+
+    func zoomIn(at viewPoint: CGPoint? = nil) {
+        let stops = zoomStops
+        let next = stops.first(where: { $0 > zoomFactor * 1.06 }) ?? min(maxZoomFactor, zoomFactor * 1.35)
+        setZoomFactor(next, at: viewPoint ?? mouseLocationInView())
+    }
+
+    func zoomOut(at viewPoint: CGPoint? = nil) {
+        guard zoomed else { return }
+        let stops = zoomStops
+        let prev = stops.last(where: { $0 < zoomFactor / 1.06 }) ?? 1.0
+        setZoomFactor(prev, at: viewPoint ?? mouseLocationInView())
+    }
+
+    func setZoomFactor(_ target: CGFloat, at viewPoint: CGPoint?) {
+        let clamped: CGFloat = target <= 1.015 ? 1.0 : min(maxZoomFactor, target)
+        guard abs(clamped - zoomFactor) > 0.0005 else { return }
+        let wasZoomed = zoomed
+        let d = displayedPixelSize
+        let pt = viewPoint ?? CGPoint(x: bounds.midX, y: bounds.midY)
+
+        // Anchor the exact image pixel currently under `pt` so pinch & step zoom never jump.
+        var u = CGPoint(x: 0.5, y: 0.5)
+        if d.width > 0, d.height > 0 {
+            let oldS = pointsPerPixel
+            let oldDW = d.width * oldS, oldDH = d.height * oldS
+            let oldPos: CGPoint
+            if wasZoomed {
+                var px = bounds.midX + (0.5 - zoomCenter.x) * oldDW
+                var py = bounds.midY + (0.5 - zoomCenter.y) * oldDH
+                px = oldDW > bounds.width ? min(max(px, bounds.maxX - oldDW / 2), bounds.minX + oldDW / 2) : bounds.midX
+                py = oldDH > bounds.height ? min(max(py, bounds.maxY - oldDH / 2), bounds.minY + oldDH / 2) : bounds.midY
+                oldPos = CGPoint(x: px, y: py)
+            } else {
+                let avail = fitArea
+                oldPos = CGPoint(x: avail.midX, y: avail.midY)
             }
-            zoomed = true
-            let d = displayedPixelSize
+            if oldDW > 0, oldDH > 0 {
+                u = CGPoint(
+                    x: min(1, max(0, (pt.x - (oldPos.x - oldDW / 2)) / oldDW)),
+                    y: min(1, max(0, (pt.y - (oldPos.y - oldDH / 2)) / oldDH))
+                )
+            }
+        }
+
+        zoomFactor = clamped
+        if zoomed, d.width > 0, d.height > 0 {
             let s = pointsPerPixel
             let dw = d.width * s, dh = d.height * s
             if dw > 0, dh > 0 {
                 zoomCenter = CGPoint(x: u.x - (pt.x - bounds.midX) / dw, y: u.y - (pt.y - bounds.midY) / dh)
             }
         } else {
-            zoomed = false
+            zoomCenter = CGPoint(x: 0.5, y: 0.5)
         }
+
         relayout()
         updateInfo()
-        refreshOverlay()
-        controller?.zoomChanged()
+        if wasZoomed != zoomed {
+            refreshOverlay()
+            controller?.zoomChanged()
+        }
+    }
+
+    func setZoom(_ on: Bool, at viewPoint: CGPoint?) {
+        setZoomFactor(on ? factorFor100Percent : 1.0, at: viewPoint)
+    }
+
+    override func magnify(with e: NSEvent) {
+        guard fullSize.width > 0 else { return }
+        let pt = convert(e.locationInWindow, from: nil)
+        let mult = max(0.5, min(2.0, 1.0 + e.magnification))
+        setZoomFactor(zoomFactor * mult, at: pt)
+    }
+
+    override func smartMagnify(with e: NSEvent) {
+        guard fullSize.width > 0 else { return }
+        let pt = convert(e.locationInWindow, from: nil)
+        setZoom(!zoomed, at: pt)
     }
 
     func mouseLocationInView() -> CGPoint? {
@@ -428,7 +533,7 @@ final class LoupeView: NSView {
         dragStart = p
         dragMoved = false
         dragCenterStart = zoomCenter
-        if !zoomed { setZoom(true, at: p) ; dragCenterStart = zoomCenter; dragMoved = true }
+        if !zoomed { setZoom(true, at: p); dragCenterStart = zoomCenter; dragMoved = true }
     }
 
     override func mouseDragged(with e: NSEvent) {
@@ -438,7 +543,7 @@ final class LoupeView: NSView {
         let s = pointsPerPixel
         let dw = d.width * s, dh = d.height * s
         guard dw > 0, dh > 0 else { return }
-        if abs(p.x - start.x) + abs(p.y - start.y) > 3 { dragMoved = true }
+        if abs(p.x - start.x) + abs(p.y - start.y) > 4 { dragMoved = true }
         zoomCenter = CGPoint(x: dragCenterStart.x - (p.x - start.x) / dw, y: dragCenterStart.y - (p.y - start.y) / dh)
         relayout()
     }
@@ -450,6 +555,15 @@ final class LoupeView: NSView {
     }
 
     override func scrollWheel(with e: NSEvent) {
+        let mods = e.modifierFlags.intersection([.command, .option])
+        if !mods.isEmpty, fullSize.width > 0 {
+            let pt = convert(e.locationInWindow, from: nil)
+            let delta = e.hasPreciseScrollingDeltas ? e.scrollingDeltaY * 0.012 : e.scrollingDeltaY * 0.12
+            if abs(delta) > 0.0005 {
+                setZoomFactor(zoomFactor * exp(delta), at: pt)
+            }
+            return
+        }
         guard zoomed else { return super.scrollWheel(with: e) }
         let d = displayedPixelSize
         let s = pointsPerPixel
@@ -480,9 +594,11 @@ final class LoupeView: NSView {
                 return
             default: break
             }
-            if e.charactersIgnoringModifiers?.lowercased() == "z" {
-                setZoom(!zoomed, at: mouseLocationInView())
-                return
+            switch e.charactersIgnoringModifiers?.lowercased() {
+            case "z": setZoom(!zoomed, at: mouseLocationInView()); return
+            case "+", "=": zoomIn(at: mouseLocationInView()); return
+            case "-", "_": zoomOut(at: mouseLocationInView()); return
+            default: break
             }
         }
         if c.handleCommonKey(e) { return }
@@ -497,4 +613,75 @@ final class LoupeView: NSView {
 
 extension LoupeView: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool { controller?.validateCullMenu(item) ?? true }
+}
+
+/// Touch-friendly incremental zoom pill (−  Fit / 100%  +) shared by LoupeView and CompareView.
+final class ZoomControlBar: NSView {
+    var onZoomOut: (() -> Void)?
+    var onZoomIn: (() -> Void)?
+    var onResetOr100: (() -> Void)?
+
+    private let outBtn = NSButton(title: "−", target: nil, action: nil)
+    private let midBtn = NSButton(title: "Fit", target: nil, action: nil)
+    private let inBtn = NSButton(title: "+", target: nil, action: nil)
+
+    override var intrinsicContentSize: NSSize { NSSize(width: 126, height: 32) }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.cornerRadius = 8
+        layer?.borderWidth = 1
+        layer?.shadowColor = NSColor.black.cgColor
+        layer?.shadowOpacity = 0.14
+        layer?.shadowRadius = 6
+        layer?.shadowOffset = CGSize(width: 0, height: -2)
+
+        for b in [outBtn, midBtn, inBtn] {
+            b.isBordered = false
+            b.target = self
+            addSubview(b)
+        }
+        outBtn.font = NSFont.systemFont(ofSize: 17, weight: .medium)
+        inBtn.font = NSFont.systemFont(ofSize: 17, weight: .medium)
+        midBtn.font = NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .semibold)
+        outBtn.action = #selector(tapOut)
+        midBtn.action = #selector(tapMid)
+        inBtn.action = #selector(tapIn)
+        outBtn.toolTip = "Zoom out (− or ⌘−)"
+        midBtn.toolTip = "Toggle Fit / 100% (Z or ⌘0)"
+        inBtn.toolTip = "Zoom in (+ or ⌘+)"
+        applyTheme(dark: false)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func applyTheme(dark: Bool) {
+        let bg = dark ? NSColor(white: 0.08, alpha: 0.78) : Theme.washi.withAlphaComponent(0.92)
+        let border = dark ? NSColor(white: 1, alpha: 0.18) : Theme.hairline
+        let ink = dark ? Theme.washi : Theme.sumi
+        layer?.backgroundColor = bg.cgColor
+        layer?.borderColor = border.cgColor
+        for b in [outBtn, midBtn, inBtn] { b.contentTintColor = ink }
+    }
+
+    func update(label: String, canZoomOut: Bool, canZoomIn: Bool) {
+        midBtn.title = label
+        outBtn.isEnabled = canZoomOut
+        inBtn.isEnabled = canZoomIn
+        outBtn.alphaValue = canZoomOut ? 1.0 : 0.35
+        inBtn.alphaValue = canZoomIn ? 1.0 : 0.35
+    }
+
+    override func layout() {
+        super.layout()
+        let h = bounds.height
+        outBtn.frame = CGRect(x: 2, y: 0, width: 34, height: h)
+        midBtn.frame = CGRect(x: 36, y: 0, width: 54, height: h)
+        inBtn.frame = CGRect(x: 90, y: 0, width: 34, height: h)
+    }
+
+    @objc private func tapOut() { onZoomOut?() }
+    @objc private func tapMid() { onResetOr100?() }
+    @objc private func tapIn() { onZoomIn?() }
 }

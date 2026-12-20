@@ -119,6 +119,16 @@ final class Counts: ObservableObject {
     @Published var selected = 0
 }
 
+/// Completion summary shown prominently after copying, exporting or ingesting photos.
+struct CopyBanner: Equatable {
+    let id: UUID
+    let title: String
+    let detail: String
+    let destination: URL
+    let hasErrors: Bool
+    let finishedAt: Date
+}
+
 /// What Write metadata, Rename and Copy work on.
 enum Scope: Hashable { case tagged, shown, selected, all }
 
@@ -159,6 +169,7 @@ final class Session: ObservableObject {
     /// The camera bodies in the open folders, for the clock corrections in the panel.
     @Published var bodies: [CameraBody] = []
     @Published var lastCopyFolder: URL?
+    @Published var lastCopyBanner: CopyBanner?
     /// Which photos Write metadata, Rename and Copy work on.
     @Published var scope: Scope = .tagged
     /// Photos selected with shift- or cmd-click (or ⌘A): key presses and actions work on all of them.

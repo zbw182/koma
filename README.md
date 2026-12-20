@@ -46,7 +46,8 @@ Named after *koma* (コマ, a film/photo frame in Japanese), Koma is an open-sou
 | `←` `→` (`↑` `↓` in grid) | Browse |
 | Shift-click, `⌘`-click, Shift-arrows, `⌘A` | Select multiple photos in grid |
 | Return or double-click | Toggle loupe / grid |
-| Space, `Z`, or click | 100% zoom at cursor; drag to pan |
+| Space, `Z`, or click | Toggle 100% zoom at cursor; drag to pan |
+| Pinch, `+` / `-`, `⌘+` / `⌘-`, `⌘0`, or `⌘`/⌥+Scroll | Incremental zoom (Fit up to 400%) and Zoom to Fit in Loupe & Compare |
 | `C` | Compare 2–4 photos side by side with linked zoom |
 | `P` | Person shown in this photo |
 | Esc | Exit 100% zoom, return to grid, or clear selection |
