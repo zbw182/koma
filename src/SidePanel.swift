@@ -189,8 +189,19 @@ struct SidePanel: View {
 
     private func cardDetail(_ c: Card) -> String {
         let gb = String(format: "%.1f GB", Double(c.usedBytes) / 1_000_000_000)
-        let photos = c.photos.map { "\($0) photo\($0 == 1 ? "" : "s")" } ?? "counting…"
-        return photos + " · " + gb + (c.locked ? " · locked" : "")
+        var parts: [String] = []
+        if let p = c.photos, let v = c.videos {
+            if p > 0 { parts.append("\(p) photo\(p == 1 ? "" : "s")") }
+            if v > 0 { parts.append("\(v) clip\(v == 1 ? "" : "s")") }
+            if parts.isEmpty { parts.append("empty") }
+        } else if let p = c.photos {
+            parts.append("\(p) photo\(p == 1 ? "" : "s")")
+        } else {
+            parts.append("counting…")
+        }
+        parts.append(gb)
+        if c.locked { parts.append("locked") }
+        return parts.joined(separator: " · ")
     }
 
     /// Cards that are in: checked when they go in. View = cull on the card, Ingest = copy them first.
@@ -212,6 +223,9 @@ struct SidePanel: View {
                 .font(.system(size: 12))
                 .help("Protect your best photos in the camera during the show: they are tagged here, and with \"Tagged and rated photos first\" they are copied first.")
             HStack(spacing: 8) {
+                Button("Slate Ingest…") { controller.openSlateIngest() }
+                    .buttonStyle(InkButtonStyle(prominent: true))
+                    .help("Import photos & video organized by camera, RAW/SLOG3 & frame rate, skip duplicates, verify SHA-256, and auto-eject (⇧⌘I).")
                 Button("View") { controller.viewCards() }
                     .help("Look at the checked cards here, on the card. Koma writes nothing on them.")
                 Button("Ingest") { controller.ingestCards() }

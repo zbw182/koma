@@ -9,6 +9,35 @@ if let i = launchArgs.firstIndex(of: "--selftest") { exit(SelfTest.run(Array(lau
 if let i = launchArgs.firstIndex(of: "--bench") { exit(Bench.run(Array(launchArgs[(i + 1)...]))) }
 if let i = launchArgs.firstIndex(of: "--bench-ingest") { exit(Bench.ingest(Array(launchArgs[(i + 1)...]))) }
 if let i = launchArgs.firstIndex(of: "--test-faces") { exit(FaceCoordinator.cliTest(Array(launchArgs[(i + 1)...]))) }
+if launchArgs.contains("--card-mounted") { exit(SlateAutorun.handleCardMountedCLI()) }
+if launchArgs.contains("--slate-dry-run") {
+    let vols = SlateScanner.discoverSonyVolumes()
+    print("Discovered Sony volumes: \(vols.map(\.path))")
+    let plan = SlateScanner.buildPlan(volumes: vols, mediaRoot: SlateScanner.defaultMediaRoot, skipExisting: true)
+    for c in plan.cards {
+        print("Card \(c.volume.path): cameras=\(c.cameras) items=\(c.items.count) errors=\(c.errors)")
+    }
+    print("To copy: \(plan.itemsToCopy.count) items (\(plan.totalCopyFiles) files, \(SlateMetadata.formatBytes(plan.totalCopyBytes))), skipped=\(plan.itemsSkipped.count), free=\(SlateMetadata.formatBytes(plan.diskFreeBytes))")
+    for b in plan.groupedBuckets {
+        print("  \(b.camera)/\(b.bucket): \(b.count) (\(SlateMetadata.formatBytes(b.totalBytes))) samples=\(b.sampleNames)")
+    }
+    exit(0)
+}
+if launchArgs.contains("--install-slate-autorun") {
+    do {
+        try SlateAutorun.installLaunchAgent()
+        print("Installed Koma Slate autorun: \(SlateAutorun.plistURL.path)")
+        exit(0)
+    } catch {
+        fputs("Failed to install autorun: \(error.localizedDescription)\n", stderr)
+        exit(1)
+    }
+}
+if launchArgs.contains("--uninstall-slate-autorun") {
+    SlateAutorun.uninstallLaunchAgent()
+    print("Uninstalled Koma Slate autorun.")
+    exit(0)
+}
 
 extension Controller {
     @objc func menuOpen(_ sender: Any?) { chooseFolder() }
@@ -26,6 +55,7 @@ extension Controller {
     @objc func menuGridLoupe(_ sender: Any?) { setMode(session.mode == .grid ? .loupe : .grid) }
     @objc func menuNewJob(_ sender: Any?) { pad.newJob() }
     @objc func menuCopySelection(_ sender: Any?) { copySelectionToFolder() }
+    @objc func menuSlateIngest(_ sender: Any?) { openSlateIngest() }
 }
 
 enum Menus {
@@ -53,6 +83,7 @@ enum Menus {
         file.addItem(item("Open Folder…", #selector(Controller.menuOpen(_:)), "o", c))
         file.addItem(item("Reload", #selector(Controller.menuReload(_:)), "r", c))
         file.addItem(.separator())
+        file.addItem(item("Slate Card Ingest…", #selector(Controller.menuSlateIngest(_:)), "i", c, [.command, .shift]))
         file.addItem(item("New Job", #selector(Controller.menuNewJob(_:)), "n", c))
         file.addItem(item("Copy Selection to Folder…", #selector(Controller.menuCopySelection(_:)), "y", c))
         file.addItem(item("Edit in Lightroom (E)", #selector(Controller.menuEditInLightroom(_:)), "", c))
@@ -133,6 +164,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let i = launchArgs.firstIndex(of: "--snapshot-ingest") {
             Snapshot.startIngest(c, args: Array(launchArgs[(i + 1)...]))
+            return
+        }
+        if launchArgs.contains("--slate-ingest") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                c.openSlateIngest()
+            }
             return
         }
         let given = launchArgs.dropFirst().filter { !$0.hasPrefix("-") }.map { URL(fileURLWithPath: $0) }

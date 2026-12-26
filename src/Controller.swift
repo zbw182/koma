@@ -202,6 +202,10 @@ final class Controller: NSObject, NSWindowDelegate {
     private var afterLoad: (() -> Void)?
     /// The question about culling on a card was answered for this close or quit.
     private var leavingConfirmed = false
+    /// Active Slate Media Ingest sheet window and view model (if currently open).
+    private var slateSheetWindow: NSWindow?
+    private var slateVM: SlateIngestVM?
+    private var slateInsertWorkItem: DispatchWorkItem?
 
     override init() {
         super.init()
@@ -256,6 +260,9 @@ final class Controller: NSObject, NSWindowDelegate {
         if !window.setFrameUsingName("Koma.window") { window.center() }
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(main.grid)
+        cards.onCardInserted = { [weak self] url in
+            self?.handleInsertedCard(url)
+        }
         cards.start()
         IngestHistory.shared.preload()
     }
@@ -304,6 +311,89 @@ final class Controller: NSObject, NSWindowDelegate {
         } else {
             self.open(urls) { [weak self] in self?.ingest() }
         }
+    }
+
+    // MARK: Slate Media Ingest
+
+    private func handleInsertedCard(_ url: URL) {
+        guard SlateAutorun.enabledInPrefs else { return }
+        guard CardWatcher.hasSonyMarkers(url) else { return }
+
+        // If the Slate sheet is already open (and idle), refresh it to include the newly mounted card
+        if let vm = slateVM, slateSheetWindow != nil {
+            if !vm.copying { vm.rescan() }
+            return
+        }
+
+        // Debounce 1.5s so plugging in two cards simultaneously opens one combined Slate Ingest sheet
+        slateInsertWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self, self.slateSheetWindow == nil else { return }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let vols = SlateScanner.discoverSonyVolumes()
+                guard !vols.isEmpty else { return }
+                let plan = SlateScanner.buildPlan(volumes: vols, mediaRoot: SlateScanner.defaultMediaRoot, skipExisting: true)
+                guard !plan.itemsToCopy.isEmpty || !plan.unreadableCards.isEmpty else { return }
+                DispatchQueue.main.async {
+                    NSApp.activate(ignoringOtherApps: true)
+                    self.openSlateIngest(precomputedPlan: plan)
+                }
+            }
+        }
+        slateInsertWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+    }
+
+    func openSlateIngest(volumes: [URL]? = nil, precomputedPlan: SlatePlan? = nil) {
+        if let sheet = slateSheetWindow {
+            sheet.makeKeyAndOrderFront(nil)
+            return
+        }
+        let vm = SlateIngestVM()
+        if let pre = precomputedPlan {
+            vm.plan = pre
+            vm.datePrefix = pre.inferredDate
+        } else {
+            let checkedSony = volumes ?? {
+                let checked = cards.checked.map(\.url).filter { CardWatcher.hasSonyMarkers($0) }
+                return checked.isEmpty ? nil : checked
+            }()
+            vm.rescan(volumes: checkedSony)
+        }
+        slateVM = vm
+
+        let sheet = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 620, height: 620),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        sheet.appearance = NSAppearance(named: .aqua)
+        sheet.backgroundColor = Theme.washiDeep
+        slateSheetWindow = sheet
+
+        let view = SlateIngestSheet(
+            vm: vm,
+            onClose: { [weak self] in self?.closeSlateIngest() },
+            onOpenPhotos: { [weak self] folders in
+                self?.closeSlateIngest()
+                self?.open(folders)
+            },
+            parentWindow: { [weak sheet] in sheet }
+        )
+        let host = NSHostingController(rootView: view)
+        sheet.contentViewController = host
+        window.beginSheet(sheet) { [weak self] _ in
+            self?.slateSheetWindow = nil
+            self?.slateVM = nil
+        }
+    }
+
+    func closeSlateIngest() {
+        guard let sheet = slateSheetWindow else { return }
+        window.endSheet(sheet)
+        slateSheetWindow = nil
+        slateVM = nil
     }
 
     /// A blocking yes/no question. The screenshot test answers yes by itself.
